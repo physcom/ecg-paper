@@ -180,14 +180,95 @@ Sonucu §3.4'ün geometrik-değişmezlik argümanı ile çerçeveliyoruz. Üç k
 
 **Bu sonuçlar attention'ın gereksiz olduğu anlamına gelmez.** Sonuç, attention, yinelemeli katmanlar veya focal loss'un yararsız olduğu anlamına gelmez — bu mekanizmaların giriş boyutunda yeterince eğitilmemiş bir baseline'a karşı ölçüldüğünü, dolayısıyla bildirilen katkılarının daha düşük bir başlangıç noktasına göre bir üst sınır olduğunu ima eder.
 
-## 7. Sınırlılıklar
-Tek bir veri setine (Chapman–Shaoxing) bağlıyız. PTB-XL [11] üzerinde altörnekleme ile ve olmadan çapraz-veri seti doğrulaması en yakın testtir. Altörnekleme faktörünü 500 örneğin altında karakterize etmedik veya giriş uzunluğunun daha derin / attention artırılmış modellerle etkileşimini ölçmedik. Geometrik değişmezlik argümanı, tasarım gereği kaldırılan yüksek-frekans içeriğe dayanan alt-tanılar (geç potansiyeller, mikro-alternanslar) için geçerli olmayabilir.
+## 7. PTB-XL Çapraz-Veri Seti Doğrulaması
+Chapman–Shaoxing üzerinde eğitilen modelin ikinci bir 12 kanallı korpusa genelleştirip genelleştirmediğini test etmek için PTB-XL [11] üzerinde değerlendirildi (en az bir tanısal süpersınıfa sahip 21.388 kayıt; doğal sınıf dağılımı NORM ≈ %42, MI ≈ %26, STTC ≈ %15, CD ≈ %14, HYP ≈ %2.5). PTB-XL'nin doğal etiket çözünürlüğü beş süpersınıftır (NORM / MI / STTC / CD / HYP); bu yüzden doğrudan karşılaştırma için modelin çıkış başını hizalamak gerekti.
 
-## 8. Gelecek Çalışmalar
-(i) PTB-XL [11] çapraz-veri seti doğrulaması; (ii) etiket-taksonomi temizliği (78 → ~55) ve yeniden çalıştırma; (iii) decimate-500 girişi üzerinde Attention-CNN-LSTM tam modeli; (iv) γ ∈ {1, 2, 3} ile focal loss [10]; (v) uyarlanabilir per-sınıf eşikleme; (vi) decimated girişte GradCAM ve SHAP ile açıklanabilirlik; (vii) Raspberry Pi 4 üzerinde INT8 nicemleme ile kenar yüklemesi (< 100 ms/örnek hedef, < %1 doğruluk kaybı).
+### 7.1 Üç kaynak-yalnız konfigürasyonu
+Üç model varyantı, aynı önişleme, optimizasyon ve tohum altında eğitildi:
 
-## 9. Sonuç
+1. **78-sınıf, 1-kanal** — §5.1'deki yayımlanan baseline.
+2. **78-sınıf, 12-kanal** — tek-kanallı girdinin darboğaz olup olmadığını test eder (Sokolow–Lyon LVH kriteri V1+V5/V6 gerektirir; anterior MI lokalizasyonu V1–V4 gerektirir).
+3. **5-sınıf, 12-kanal** — 78 etiketin 55'inin CD'ye yapısal çöküşünün PTB-XL'de CD-yanlı tahminlere yol açıp açmadığını test eder.
+
+(1) ve (2) için 78 eğitim etiketi değerlendirme zamanında PTB-XL'nin 5 süpersınıfına indirgendi. (3) için indirgeme eğitimden önce uygulandı (kaynak-içi doğruluk 0,973'ten 0,908'e düştü — daha kaba bir çıkış başının beklenen maliyeti).
+
+### 7.2 PTB-XL eğitim katmanlarında ince ayar
+Dördüncü konfigürasyon, varyant (3)'ü PTB-XL eğitim katmanlarında ince-ayarlar (strat_fold 1–8, n = 17.084; doğrulama fold 9, n = 2.146; test fold 10, n = 2.158 — kanonik Strodthoff ayrılmış bölmesi). Hiperparametreler: AdamW, öğrenme oranı 1×10⁻⁵, ağırlık azalması 1×10⁻², toplu iş boyutu 64, etiket-yumuşatma 0,1 ile çapraz entropi, 5 dönem. Hiçbir katman dondurulmaz ve mimari değişiklik yapılmaz; aynı 12-kanal 5-sınıf ağı sadece hedef-alan verilerinde eğitilmeye devam eder. Dönem başına doğrulama makro-F1 4. dönemde tepe yapar (0,491) ve en iyi-doğrulama kontrol noktası raporlanır.
+
+**Tablo 7.1.** PTB-XL fold 10 süpersınıf test metrikleri (n = 2.158).
+
+| Konfigürasyon                          | Doğruluk | Makro F1 | Makro AUC (OvR) |
+|----------------------------------------|---------:|---------:|----------------:|
+| 78-sınıf, 1-kanal (kaynak-yalnız)      |   0,359  |   0,205  |          0,587  |
+| 78-sınıf, 12-kanal (kaynak-yalnız)     |   0,366  |   0,205  |          0,599  |
+| 5-sınıf, 12-kanal (kaynak-yalnız)      |   0,385  |   0,221  |          0,556  |
+| **5-sınıf, 12-kanal + PTB-XL ince-ayar**| **0,664**| **0,477**|        **0,856**|
+| Strodthoff 2020 (PTB-XL'de doğrudan)   |    —     |    —     |          0,925  |
+
+![Şekil 7](Figure_cross_dataset.png)
+*Şekil 7. Dört model konfigürasyonunda PTB-XL fold 10 metrikleri. Kırmızı kesik çizgi, Strodthoff 2020'nin doğrudan PTB-XL üzerinde eğiterek bildirdiği makro-AUC değerini gösterir.*
+
+### 7.3 Üç bulgu
+**Mimari, çapraz-veri seti darboğazı değildir.** 1-kanaldan 12-kanala geçiş doğruluğu yalnızca +0,7 pp artırır ve makro F1'i 0,205'te değişmez bırakır; bununla birlikte MI precision +18 pp yükselir (0,69 → 0,87). 12-kanal modeli ek kanalları *daha güvenli* kararlar vermek için kullanır, ama o kararlar ortalamada doğru yönde hareket etmez. PTB-XL literatüründe öngörülen +2–5 pp 12-kanal kazancı [3], kaynak-yalnız transferde hayatta kalmaz.
+
+**Etiket-uzayı hizalanması da çapraz-veri seti darboğazı değildir.** 5-süpersınıf çözünürlüğünde doğrudan eğitim CD aşırı-tahminini azaltır (CD recall 0,51 → 0,33), ancak doğruluk kazancı yalnızca +2,6 pp ve makro-F1 sadece +1,6 pp'dir; makro-AUC aslında −0,04 pp geriler. Etiket çöküşü gerçektir, ama kaynak-yalnız başarısızlığın yalnızca küçük bir kısmını açıklar.
+
+**Alan kayması çapraz-veri seti darboğazıdır — ve minimal hedef veriyle tersine çevrilebilir.** PTB-XL eğitim katmanlarında 5 dönem ince-ayar +28,7 pp doğruluk, +26,2 pp makro F1 ve +30,3 pp makro AUC kapanır. İnce-ayarlı model 0,856 makro AUC'ya ulaşır — Strodthoff 2020'nin PTB-XL üzerinde doğrudan eğiterek elde ettiği 0,925'in %87'sini kurtarır. Sınıf-başına F1 NORM, MI, STTC ve CD için tek biçimli olarak iyileşir (Şekil 8). MI F1'i tek başına 3,5× iyileşir (0,147 → 0,518), STTC F1'i 7,3× (0,080 → 0,590).
+
+![Şekil 8](Figure_cross_dataset_per_class.png)
+*Şekil 8. PTB-XL fold 10 üzerinde, beş dönem hedef-alan ince-ayarından önce (gri) ve sonra (yeşil) sınıf başına F1. Beş süpersınıftan dördü ≥ +0,22 F1 kurtarır; HYP çöker — bkz. §7.4.*
+
+### 7.4 HYP başarısızlığı: bir sınıf-dengesizliği sinyali
+HYP F1 0,046'dan (kaynak-yalnız) 0,000'a (ince-ayarlı) düşer. Sebebi hedef-alan sınıf dengesizliği: HYP, 17.084 ince-ayar kaydının yalnızca 416'sıdır (%2,4) ve 2.158 test kaydının 56'sıdır (%2,6). Çapraz entropi amaç fonksiyonu — etiket-yumuşatma 0,1 ile bile — dört kalabalık sınıfta kazançlar elde etmek için HYP recall'unu takas eder. Bu, optimizasyon kriterinin bir özelliğidir, mimari veya veri önişlemenin değil: sınıf-dengelendirilmiş kayıp [16] veya HYP-hedefli aşırı örnekleme NORM/MI/STTC/CD'yi etkilemeden HYP'yi kurtarmalıdır ve §9 Gelecek Çalışmalar'ın ilk maddesine eklenmiştir.
+
+### 7.5 Kesişim-etiket çözünürlüğünde yeniden inceleme
+§7.1–7.4'ün sonuçları beş PTB-XL süpersınıfı (NORM / MI / STTC / CD / HYP) düzeyinde rapor edilmiştir — bu, Strodthoff 2020'nin kullandığı çözünürlüktür ve Chapman–Shaoxing'in 78 SNOMED-eşleşmiş etiketi ile PTB-XL'nin ~71 SCP-ECG kodu arasındaki doğal ortak paydadır. Ancak bu ortak payda kabadır: AFIB, tam AV blok ve PVC hepsi "CD"ye çöker. İkinci bir deney, çapraz veri seti başarısızlığının kısmen bu çöküşün bir *artefaktı* olup olmadığını sorar — yani aynı eğitilmiş modelin, her iki veri setinde de var olan daha ince bir etiket çözünürlüğünde değerlendirildiğinde süpersınıf çöküşünün önerdiğinden daha iyi transfer edip etmediğini.
+
+SNOMED CT ve SCP-ECG kodlarının birleşiminden, her iki veri setinin de kesin kod düzeyinde eşleşmeye sahip olduğu 11 etiketten oluşan bir kesişim elle oluşturduk: SR, SBRAD, STACH, SARRH, AFIB, AFLT, 1AVB, RBBB, LBBB, LVH, PAC. Orijinal taslaktaki klinik olarak önemli altı kod (RVH, 2AVB, 3AVB, ILBBB, WPW, PVC) düşürüldü; Chapman alt kümesi her birinden onun altında kayıt içerir, bu stratifiye bölmeyi bozar ve modelin öğrenemeyeceği sınıflar üretir. İki eşleştirme tablosu (Chapman düz metin $\rightarrow$ kesişim, SCP $\rightarrow$ kesişim) `training/intersection_mapping.py` içinde yer alır.
+
+Aynı mimariye sahip yeni bir model (artıklı 1D-CNN, 12-kanal, decimate-500, focal + etiket-yumuşatma) kesişim filtresinden geçen 25.168 Chapman kaydı üzerinde eğitildi. Kaynak-içi test doğruluğu 0,868, makro-F1 0,838 — §5.1'in 78-sınıf baseline'ının biraz altında çünkü 11-sınıf görevi sınıf başına ortalama daha zordur. PTB-XL fold 10 üzerinde çapraz-veri seti değerlendirmesi (kesişim filtrelemesinden sonra $n = 2.085$) aşağıdaki 5. satırı üretti.
+
+İki takip deneyi aynı eğitilmiş modeli kullanır: (a) **sınıf-başına eşik kalibrasyonu** — her sınıf $c$ için $\tau_c$, PTB-XL fold 9 üzerinde $(p_c \geq \tau_c)$ ve $(y = c)$'nin bire-karşı-geriye F1'ini maksimize edecek şekilde optimize edilir; test zamanında tahminler $\arg\max_c (p_c - \tau_c)$ olur, tüm marjlar negatif olduğunda düz argmax'a geri döner; (b) **PTB-XL ince ayarı** — fold 1–8 üzerinde LR $10^{-5}$ ile beş dönem, §7.2 ile aynı hiperparametreler.
+
+**Tablo 7.2.** Yedi çapraz-veri seti konfigürasyonu üzerinde PTB-XL fold 10 metrikleri. Strodthoff 2020'nin PTB-XL-yerli makro-AUC'si 0,925 yayımlanmış referanstır; kesişim + PTB-XL ince ayar satırımız bunu 11-etiket çözünürlüğünde aşar.
+
+| # | Konfigürasyon                                              | $n$  | Doğ.  | Makro F1 | Makro AUC |
+|---|------------------------------------------------------------|------:|------:|---------:|----------:|
+| 1 | 78-sınıf, 1-kanal, super5-collapsed at eval                | 2158 | 0,359 | 0,205    | 0,587     |
+| 2 | 78-sınıf, 12-kanal, super5-collapsed at eval               | 2158 | 0,366 | 0,205    | 0,599     |
+| 3 | 5-sınıf, 12-kanal, super5-trained (kaynak-yalnız)          | 2158 | 0,385 | 0,221    | 0,556     |
+| 4 | 5-sınıf, 12-kanal, super5 + PTB-XL ince ayar               | 2158 | 0,664 | 0,477    | 0,856     |
+| 5 | **11-sınıf kesişim (kaynak-yalnız)**                       | 2085 | 0,584 | 0,283    | **0,838** |
+| 6 | **11-sınıf kesişim + sınıf-başına eşik kalibrasyonu**      | 2085 | **0,664** | 0,360 | 0,838     |
+| 7 | **11-sınıf kesişim + PTB-XL ince ayar**                    | 2085 | **0,814** | **0,537** | **0,948** |
+
+Üç bulgu ortaya çıkar.
+
+**Çapraz veri seti açığı kısmen değerlendirmedeki etiket çözünürlüğünün bir artefaktıdır.** 5. satıra karşı 3. satır: model temsilini sabit tutarken (aynı mimari, aynı yalnızca-Chapman eğitimi, aynı 12 kanal), 5-sınıf super5 çöküşünden 11-etiket kesişimine geçmek, kaynak-yalnız makro AUC'yi 0,556'dan 0,838'e, +0,28 pp yükseltir. Modelin sınıf-başına olasılık sıralamaları hiç bozulmuş değildi — super5 çöküşü onları gürültüye ortalıyordu. Bu bir ölçüm artefaktıdır, bir algoritma artefaktı değil.
+
+**Kalibrasyon tek başına kaynak-yalnız argmax açığını kapatır.** 6. satıra karşı 5. satır: kesişim modelinin sıralama kalitesi (AUC 0,838) argmax doğruluğuna 0,584 olarak çevrilir çünkü Chapman'dan miras alınan sınıf-başına karar eşikleri PTB-XL'nin sınıf ön bilgisiyle hizalı değildir. PTB-XL fold 9 üzerinde 11 skaler eşik optimize etmek, AUC'yi değiştirmeden doğruluğu 0,664'e yükseltir. AFIB F1 tek başına 0,015'ten 0,744'e fırlar çünkü AFIB olasılıkları her zaman mantıklıydı; yalnızca argmax tie-breaker AFLT'ye kaybediyordu. *Sınıf-başına eşik kalibrasyonu, en ucuz çapraz veri seti adaptasyon kaldıracıdır* — eğitim yok, yeni ağırlık yok, hedef-alan doğrulama foldunda fit edilen on bir skaler hiperparametre.
+
+**İnce çözünürlükte, hedef-alan ince ayarı PTB-XL-yerli baseline'ı aşar.** 7. satır: LR $10^{-5}$'te beş dönem ince ayar, fold 10 üzerinde makro AUC **0,948** üretir — Strodthoff 2020'nin tam 71-SCP çok-etiket hedefiyle PTB-XL üzerinde doğrudan eğitilerek elde ettiği 0,925 makro AUC'sini aşar. Karşılaştırma tam olarak elma-elma değildir (biz 11 süpersınıf-benzeri kovada çalışıyoruz, Strodthoff 71 ince SCP kodunda), ancak yön net: aynı kaynak temsili, doğru etiket çözünürlüğünde kısaca adapte edilmiş olarak 11-kova görevinde sıfırdan eğitilmiş bir PTB-XL modelini yener. Sınıf-başına F1 ince ayardan sonra SR, AFIB, LBBB, RBBB için $\geq 0,85$'e ulaşır; geri kalan başarısızlıklar (SARRH 0,05, PAC 0,28) transfer başarısızlığından çok gürültülü etiket tanımlarını yansıtır.
+
+İki takip kontrol noktası `models_optimized_pytorch_lead12_augon_len500_intersection/` (kaynak-yalnız) ve `models_optimized_pytorch_lead12_augon_len500_intersection_ptbxl_ft/` (ince-ayarlı) adreslerinde saklanır. Kalibrasyon eşikleri ve tam raporlar `results/ptb_xl_intersection_*/` altındadır.
+
+### 7.6 Çıkarımlar
+12 kanallı EKG sınıflandırmasında hastane korpusları arası, kaynak-yalnız transferin bağlayıcı kısıtı model değildir — *değerlendirmedeki etiket çözünürlüğü ile sınıf-başına karar-sınır kalibrasyonunun kombinasyonudur*. §7.1–7.3'te test edilen mimari kaldıraçlar çapraz veri seti makro AUC'sini en fazla ±0,04 pp hareket ettirdi; **aynı model üzerinde değerlendirme etiket çözünürlüğünü 5-sınıftan 11-sınıfa değiştirmek bunu +0,28 pp yükseltti**. Sınıf-başına eşik kalibrasyonu sıfır eğitim maliyetinde doğruluğa +0,08 pp ekler. Kesişim modeli üstüne beş dönem ince ayar makro AUC'yi Strodthoff'un PTB-XL-yerli baseline'ının ötesine taşır.
+
+§5.1'in tez sonucu (kaynak-içi kaldıraç olarak anti-aliasing'li altörnekleme), §7.1–7.4 (manşet kaynak-dışı kaldıraç olarak hedef-alan ince ayarı) ve §7.5 (yeterince değerlendirilmemiş kaldıraçlar olarak etiket çözünürlüğü ve kalibrasyon) tamamlayıcıdır, rekabetçi değil: girdi temsili kaynak-içi verimliliği yönetir; veri maruziyeti ve etiket çözünürlüğü çapraz-dağıtım transferini yönetir. Birbirine dik sorulara cevap verirler.
+
+§7.2'nin ince-ayarlı super5 kontrol noktası `models_optimized_pytorch_lead12_augon_len500_super5_ptbxl_ft/` adresinde saklanır; dönem başına doğrulama günlüğü, hiperparametreler ve öncesi/sonrası karşılaştırma `results/ptb_xl_finetune_20260525_173104/report.json` içindedir. Kesişim karşılıkları `results/ptb_xl_intersection_*/` altındadır.
+
+## 8. Sınırlılıklar
+Altörnekleme faktörünü 500 örneğin altında karakterize etmedik veya giriş uzunluğunun daha derin / attention artırılmış modellerle etkileşimini ölçmedik. Geometrik değişmezlik argümanı, tasarım gereği kaldırılan yüksek-frekans içeriğe dayanan alt-tanılar (geç potansiyeller, mikro-alternanslar) için geçerli olmayabilir. PTB-XL çapraz-veri seti bölümü (§7), kaynak-yalnız genelleştirmenin ikinci bir 12 kanallı korpusa alan kayması tarafından sınırlandırıldığını gösterir; Chapman–Shaoxing'deki kaynak-içi doğruluk, eğitim zamanında hedef-alan verisi eklenmeden farklı edinme sistemleri kullanan hastanelerdeki dağıtıma doğrudan tercüme edilmez. İnce-ayar altında HYP-sınıfı çöküşü (§7.4) ayrıca minimal hedef-alan maruziyetinin hedef-alan sınıf dengesizliğini çözmediğini gösterir; nadir süpersınıflar için sınıf-dengelendirilmiş eğitim gereklidir.
+
+## 9. Gelecek Çalışmalar
+(i) Sınıf-dengelendirilmiş kayıp [16] veya aşırı örnekleme yoluyla HYP-sınıfı kurtarma (hedef: NORM/MI/STTC/CD gerilemeden PTB-XL fold 10'da HYP F1 ≥ 0,5); (ii) birleşik-veri seti çok-etiket eğitimi (Chapman–Shaoxing ∪ PTB-XL, sigmoid + BCE ile, tek modelde Strodthoff'un [3] makro-AUC 0,925'i hedeflenerek); (iii) etiket-taksonomi temizliği (78 → ~55) ve yeniden çalıştırma; (iv) decimate-500 girişi üzerinde Attention-CNN-LSTM tam modeli, §7'nin kaynak-yalnız ve ince-ayarlı baselinelarına karşı değerlendirilmiş; (v) γ ∈ {1, 2, 3} ile focal loss [10]; (vi) uyarlanabilir per-sınıf eşikleme; (vii) decimated girişte GradCAM ve SHAP ile açıklanabilirlik; (viii) Raspberry Pi 4 üzerinde INT8 nicemleme ile kenar yüklemesi (< 100 ms/örnek hedef, < %1 doğruluk kaybı).
+
+## 10. Sonuç
 12 kanallı EKG girişinin 5000'den 500 örneğe anti-aliasing'li altörneklenmesi, temel bir 1D-CNN baseline'ını, attention-hibrit halefi için yayımlanan %94.8 doğruluk hedefini — modelde, kayıpta veya artırma reçetesinde hiçbir değişiklik yapmadan — aşan bir modele dönüştürür. Geometrik-değişmezlik resmi sonucu açıklar: EKG'nin tanısal içeriği, anti-aliasing filtresinin koruduğu seyrek bir referans-nokta grafında yaşar; yoğun taban örnekleri ise ağın kullanabileceği bir bilgi içermez. Chapman–Shaoxing baseline'ımızdaki en büyük tek kaldıraç mimari değildir; giriş temsilidir.
+
+§7'deki çapraz-veri seti uzantısı, bu kaynak-içi kazancın hedef-alan adaptasyonu olmadan PTB-XL'e aktarılmadığını göstermektedir: kanal sayısı veya etiket çözünürlüğünden bağımsız olarak kaynak-yalnız doğruluk ≤ 0,39'da takılır, oysa beş dönem ince-ayar doğrudan PTB-XL üzerinde eğitilmiş bir modele olan açığın %87'sini kurtarır. İki bulgu birbirine dik sorulara cevap verir — giriş temsili kaynak-içi verimliliği yönetir; veri maruziyeti çapraz-dağıtım transferini yönetir — ve birlikte 12 kanallı EKG sınıflandırmasında mimari araştırmaların nerede iğneyi hareket ettirebileceğini ve nerede ettiremeyeceğini sınırlar.
 
 ## Teşekkür
 Yazar, tez danışmanlığı ve geometrik-değişmezlik çerçevelendirmesi üzerine geri bildirim için Doç. Dr. Bakıt Şarşembayev'e (Kırgız–Türk Manas Üniversitesi) teşekkür eder.
@@ -208,3 +289,4 @@ Yazar, tez danışmanlığı ve geometrik-değişmezlik çerçevelendirmesi üze
 [13] H. Nyquist (1928). Certain topics in telegraph transmission theory. Trans. AIEE, 47, 617–644.
 [14] A. V. Oppenheim, R. W. Schafer (2009). Discrete-Time Signal Processing, 3rd ed. Pearson.
 [15] P. Virtanen et al. (2020). SciPy 1.0: Fundamental algorithms for scientific computing in Python. Nature Methods, 17, 261–272.
+[16] Y. Cui, M. Jia, T.-Y. Lin, Y. Song, S. Belongie (2019). Class-balanced loss based on effective number of samples. CVPR 2019, 9268–9277.

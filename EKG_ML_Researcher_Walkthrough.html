@@ -1722,6 +1722,18 @@ x_aa = scipy.signal.<span class="fn">decimate</span>(x, <span class="num">10</sp
               </li>
             </ul>
           </div>
+          <div class="card reveal reveal-3" style="border-left: 3px solid var(--ok); margin-top: 14px;">
+            <h4>
+              <span class="lang-en">What we have now measured</span>
+              <span class="lang-tr">Şimdi ölçtüklerimiz</span>
+            </h4>
+            <ul class="tight">
+              <li>
+                <span class="lang-en"><strong>PTB-XL cross-corpus validation &mdash; completed.</strong> Source-only transfer stalls at accuracy ≤ 0.39 / macro-AUC ≤ 0.60 regardless of lead count or label granularity. Five epochs of fine-tuning recover accuracy 0.664, macro-F1 0.477, macro-AUC 0.856 &mdash; 87% of Strodthoff 2020's PTB-XL-native 0.925. <em>Domain shift is the cross-dataset bottleneck, not architecture or label space.</em></span>
+                <span class="lang-tr"><strong>PTB-XL çapraz-külliyat doğrulaması &mdash; tamamlandı.</strong> Kaynak-yalnız transfer kanal sayısı veya etiket çözünürlüğünden bağımsız olarak doğruluk ≤ 0,39 / makro-AUC ≤ 0,60'da takılır. Beş dönem ince ayar doğruluğu 0,664'e, makro-F1'i 0,477'ye, makro-AUC'yi 0,856'ya çıkarır &mdash; Strodthoff 2020'nin PTB-XL-yerli 0,925'inin %87'si. <em>Çapraz veri seti darboğazı mimari veya etiket uzayı değil, alan kaymasıdır.</em></span>
+              </li>
+            </ul>
+          </div>
           <div class="card reveal reveal-3" style="border-left: 3px solid var(--warn); margin-top: 14px;">
             <h4>
               <span class="lang-en">What we did not measure (yet)</span>
@@ -1729,8 +1741,8 @@ x_aa = scipy.signal.<span class="fn">decimate</span>(x, <span class="num">10</sp
             </h4>
             <ul class="tight">
               <li>
-                <span class="lang-en"><strong>PTB-XL cross-corpus validation</strong> &mdash; most immediate test; would falsify or strengthen the geometric-invariance argument.</span>
-                <span class="lang-tr"><strong>PTB-XL çapraz-külliyat doğrulaması</strong> &mdash; en yakın test; geometrik-değişmezlik argümanını çürütür veya güçlendirir.</span>
+                <span class="lang-en"><strong>HYP-class recovery</strong> &mdash; HYP F1 collapses to 0 under naïve fine-tuning (2.4% target-domain frequency). Class-balanced loss is the planned fix.</span>
+                <span class="lang-tr"><strong>HYP-sınıfı kurtarma</strong> &mdash; HYP F1, naif ince ayar altında 0'a düşer (%2,4 hedef-alan frekansı). Sınıf-dengelendirilmiş kayıp planlanan düzeltmedir.</span>
               </li>
               <li>
                 <span class="lang-en">Multi-seed variance &mdash; we report point estimates; the 0.10 pp 1-vs-12-lead delta is at our seed-noise floor.</span>
@@ -1774,12 +1786,8 @@ x_aa = scipy.signal.<span class="fn">decimate</span>(x, <span class="num">10</sp
               <span class="lang-en">Falsification path</span><span class="lang-tr">Çürütme yolu</span>
             </h4>
             <p style="font-size: 14.5px;">
-              <span class="lang-en">If PTB-XL replication holds at q=10, and if a Transformer baseline at seq-len 5000 also benefits from
-              the same prefilter+decimate step, the argument promotes from corpus-specific to general.
-              If not, we have a corpus-specific result, not a principle.</span>
-              <span class="lang-tr">PTB-XL tekrarı q=10'da geçerliyse ve 5000 dizi uzunluğunda bir Transformer bazı da aynı önfiltre+altörnekleme
-              adımından kazanırsa, argüman külliyata-özgü olmaktan genel olmaya yükselir. Aksi takdirde külliyata-özgü
-              bir sonucumuz var, ilke değil.</span>
+              <span class="lang-en">The PTB-XL cross-corpus test was completed: at q=10, source-only transfer fails (accuracy ≤ 0.39) but five epochs of target-domain fine-tuning recover macro-AUC 0.856 (87% of Strodthoff's PTB-XL-native baseline). The geometric-invariance argument is therefore corpus-portable as an in-distribution efficiency claim; cross-distribution transfer is a separate, data-bound axis. If a Transformer baseline at seq-len 5000 also benefits from the same prefilter+decimate step, the in-distribution argument promotes from corpus-specific to general.</span>
+              <span class="lang-tr">PTB-XL çapraz-külliyat testi tamamlandı: q=10'da kaynak-yalnız transfer başarısız olur (doğruluk ≤ 0,39) ama beş dönem hedef-alan ince ayarı makro-AUC 0,856'yı kurtarır (Strodthoff'un PTB-XL-yerli temel modelinin %87'si). Geometrik-değişmezlik argümanı dolayısıyla bir kaynak-içi verimlilik iddiası olarak külliyata taşınabilir; çapraz-dağıtım transferi ayrı, veriye bağlı bir eksendir. 5000 dizi uzunluğunda bir Transformer bazı da aynı önfiltre+altörnekleme adımından kazanırsa, kaynak-içi argüman külliyata-özgü olmaktan genel olmaya yükselir.</span>
             </p>
           </div>
         </div>

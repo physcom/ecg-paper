@@ -579,26 +579,202 @@ boyutunda yeterince e\u{g}itilmemi\c{s} bir baseline'a kar\c{s}\i\
 d\"{u}\c{s}\"{u}k bir ba\c{s}lang\i\c{c} noktas\i na g\"{o}re bir \"{u}st s\i n\i r
 oldu\u{g}unu ima eder.
 
+\section{PTB-XL \c{C}apraz-Veri Seti Do\u{g}rulamas\i}
+\label{sec:ptbxl}
+Chapman--Shaoxing \"{u}zerinde e\u{g}itilen modelin ikinci bir 12 kanall\i\
+korpusa genelle\c{s}tirip genelle\c{s}tirmedi\u{g}ini test etmek i\c{c}in
+PTB-XL~\cite{wagner2020} \"{u}zerinde de\u{g}erlendirildi (en az bir tan\i sal
+s\"{u}pers\i n\i fa sahip \num{21388} kay\i t; do\u{g}al s\i n\i f
+da\u{g}\i l\i m\i\ NORM~$\approx$~\SI{42}{\percent},
+MI~$\approx$~\SI{26}{\percent}, STTC~$\approx$~\SI{15}{\percent},
+CD~$\approx$~\SI{14}{\percent}, HYP~$\approx$~\SI{2.5}{\percent}).
+PTB-XL'nin do\u{g}al etiket \c{c}\"{o}z\"{u}n\"{u}rl\"{u}\u{g}\"{u} be\c{s}
+s\"{u}pers\i n\i ft\i r (NORM/MI/STTC/CD/HYP); bu y\"{u}zden do\u{g}rudan
+kar\c{s}\i la\c{s}t\i rma i\c{c}in modelin \c{c}\i k\i\c{s} ba\c{s}\i n\i\
+hizalamak gerekti.
+
+\subsection{\"{U}\c{c} kaynak-yaln\i z konfig\"{u}rasyonu}
+\"{U}\c{c} model varyant\i\ ayn\i\ \"{o}n i\c{s}leme, optimizasyon ve tohum
+alt\i nda e\u{g}itildi: (1) \num{78}-s\i n\i f, 1-kanal --- Sec.~5.1'deki
+yay\i mlanan baseline; (2) \num{78}-s\i n\i f, 12-kanal --- tek-kanall\i\
+girdinin darbo\u{g}az olup olmad\i \u{g}\i n\i\ test eder;
+(3) \num{5}-s\i n\i f, 12-kanal --- 78 etiketin 55'inin CD'ye yap\i sal
+\c{c}\"{o}k\"{u}\c{s}\"{u}n\"{u}n PTB-XL'de CD-yanl\i\ tahminlere yol a\c{c}\i p
+a\c{c}mad\i \u{g}\i n\i\ test eder. (1) ve (2) i\c{c}in 78 e\u{g}itim
+etiketi de\u{g}erlendirme zaman\i nda 5 s\"{u}pers\i n\i fa indirgendi;
+(3) i\c{c}in indirgeme e\u{g}itim zaman\i nda uyguland\i\ (kaynak-i\c{c}i
+do\u{g}ruluk \num{0,973}'ten \num{0,908}'e d\"{u}\c{s}t\"{u}).
+
+\subsection{PTB-XL e\u{g}itim katmanlar\i nda ince ayar}
+D\"{o}rd\"{u}nc\"{u} konfig\"{u}rasyon varyant (3)'\"{u} PTB-XL e\u{g}itim
+katmanlar\i nda ince ayarlar (strat\_fold 1--8, $n=\num{17084}$;
+do\u{g}rulama fold 9, $n=\num{2146}$; test fold 10, $n=\num{2158}$ ---
+kanonik Strodthoff ayr\i lm\i\c{s} b\"{o}lmesi). Hiperparametreler: AdamW,
+\"{o}\u{g}renme oran\i\ $1\!\times\!10^{-5}$, a\u{g}\i rl\i k azalmas\i\
+$1\!\times\!10^{-2}$, toplu i\c{s} boyutu 64, etiket-yumu\c{s}atma 0,1 ile
+\c{c}apraz entropi, 5 d\"{o}nem. Hi\c{c}bir katman dondurulmaz ve mimari
+de\u{g}i\c{s}iklik yap\i lmaz. D\"{o}nem ba\c{s}\i na do\u{g}rulama makro-F1
+4. d\"{o}nemde tepe yapar (\num{0,491}) ve en iyi-do\u{g}rulama
+kontrol noktas\i\ raporlan\i r.
+
+\begin{table}[t]
+\centering
+\caption{PTB-XL fold 10 s\"{u}pers\i n\i f test metrikleri ($n=\num{2158}$).}
+\label{tab:ptbxl}
+\begin{tabular}{lccc}
+\hline
+\textbf{Konfig\"{u}rasyon} & \textbf{Do\u{g}.} & \textbf{Makro F1} & \textbf{Makro AUC} \\
+\hline
+\num{78}-s\i n\i f, 1-kanal (kaynak-yaln\i z)        & 0,359 & 0,205 & 0,587 \\
+\num{78}-s\i n\i f, 12-kanal (kaynak-yaln\i z)       & 0,366 & 0,205 & 0,599 \\
+\num{5}-s\i n\i f, 12-kanal (kaynak-yaln\i z)        & 0,385 & 0,221 & 0,556 \\
+\textbf{5-s\i n\i f, 12-kanal + PTB-XL FT}           & \textbf{0,664} & \textbf{0,477} & \textbf{0,856} \\
+Strodthoff~\cite{strodthoff2020} (PTB-XL'de do\u{g}rudan) & --- & --- & 0,925 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{\"{U}\c{c} bulgu}
+\textbf{Mimari, \c{c}apraz-veri seti darbo\u{g}az\i\ de\u{g}ildir.}
+1-kanaldan 12-kanala ge\c{c}i\c{s} do\u{g}rulu\u{g}u yaln\i zca \SI{0.7}{pp}
+art\i r\i r ve makro F1'i de\u{g}i\c{s}mez b\i rak\i r; bununla birlikte MI
+precision \SI{18}{pp} y\"{u}kselir (\num{0,69}\,$\rightarrow$\,\num{0,87}).
+12-kanal modeli ek kanallar\i\ \emph{daha g\"{u}venli} kararlar vermek
+i\c{c}in kullan\i r, ama o kararlar ortalamada do\u{g}ru y\"{o}nde hareket
+etmez.
+
+\textbf{Etiket-uzay\i\ hizalanmas\i\ da \c{c}apraz-veri seti darbo\u{g}az\i\
+de\u{g}ildir.} 5-s\"{u}pers\i n\i f \c{c}\"{o}z\"{u}n\"{u}rl\"{u}\u{g}\"{u}nde
+e\u{g}itim CD a\c{s}\i r\i -tahminini azalt\i r (CD recall
+0,51$\rightarrow$0,33), ama do\u{g}ruluk kazanc\i\ yaln\i zca \SI{2.6}{pp}
+ve makro-F1 sadece \SI{1.6}{pp}'dir; makro-AUC asl\i nda
+$-\num{0,04}$\,pp geriler.
+
+\textbf{Alan kaymas\i\ \c{c}apraz-veri seti darbo\u{g}az\i d\i r --- ve
+minimal hedef veriyle tersine \c{c}evrilebilir.} PTB-XL e\u{g}itim
+katmanlar\i nda 5 d\"{o}nem ince-ayar \SI{28.7}{pp} do\u{g}ruluk,
+\SI{26.2}{pp} makro F1 ve \SI{30.3}{pp} makro AUC kapan\i r. \.{I}nce-ayarl\i\
+model 0,856 makro AUC'ya ula\c{s}\i r --- Strodthoff'un PTB-XL-yerli
+makro-AUC 0,925'inin \SI{87}{\percent}'sini kurtar\i r. MI F1 tek
+ba\c{s}\i na $3.5\times$ iyile\c{s}ir
+(\num{0,147}\,$\rightarrow$\,\num{0,518}); STTC F1 $7.3\times$
+(\num{0,080}\,$\rightarrow$\,\num{0,590}).
+
+\subsection{HYP ba\c{s}ar\i s\i zl\i \u{g}\i: bir s\i n\i f-dengesizli\u{g}i sinyali}
+HYP F1 0,046'dan (kaynak-yaln\i z) 0,000'a (ince-ayarl\i) d\"{u}\c{s}er.
+HYP, \num{17084} ince-ayar kayd\i n\i n yaln\i zca \num{416}'s\i d\i r
+(\SI{2.4}{\percent}) ve 2158 test kayd\i n\i n 56's\i d\i r
+(\SI{2.6}{\percent}); etiket-yumu\c{s}atma 0,1 ile bile \c{c}apraz entropi
+ama\c{c} fonksiyonu d\"{o}rt kalabal\i k s\i n\i fta kazan\c{c}lar elde
+etmek i\c{c}in HYP recall'unu takas eder. S\i n\i f-dengelendirilmi\c{s}
+kay\i p~\cite{cui2019} Gelecek \c{C}al\i\c{s}malar'a eklendi.
+
+\subsection{Kesi\c{s}im-etiket \c{c}\"{o}z\"{u}n\"{u}rl\"{u}\u{g}\"{u}nde yeniden inceleme}
+\label{sec:intersection}
+Yukar\i daki sonu\c{c}lar be\c{s} PTB-XL s\"{u}pers\i n\i f\i\
+(NORM / MI / STTC / CD / HYP) d\"{u}zeyinde rapor edilmi\c{s}tir ---
+Strodthoff~\cite{strodthoff2020}'un kulland\i \u{g}\i\
+\c{c}\"{o}z\"{u}n\"{u}rl\"{u}k. Bu ortak payda, ancak, kabad\i r: AFIB, tam
+AV blok ve PVC hepsi ``CD''ye \c{c}\"{o}ker. \.{I}kinci bir deney,
+\c{c}apraz veri seti ba\c{s}ar\i s\i zl\i \u{g}\i n\i n k\i smen bu
+\c{c}\"{o}k\"{u}\c{s}\"{u}n bir \emph{artefakt\i} olup olmad\i \u{g}\i n\i\
+sorar.
+
+Her iki veri setinde de a\c{c}\i k kod-d\"{u}zeyinde e\c{s}le\c{s}meye
+sahip \num{11} etiketten olu\c{s}an bir kesi\c{s}im elle olu\c{s}turduk:
+SR, SBRAD, STACH, SARRH, AFIB, AFLT, 1AVB, RBBB, LBBB, LVH, PAC.
+Orijinal taslaktaki alt\i\ kod (RVH, 2AVB, 3AVB, ILBBB, WPW, PVC)
+d\"{u}\c{s}\"{u}r\"{u}ld\"{u}; Chapman alt k\"{u}mesi her birinden onun
+alt\i nda kay\i t i\c{c}erir. Ayn\i\ mimariye sahip yeni bir model
+(art\i kl\i\ 1D-CNN, 12-kanal, decimate-500) kesi\c{s}im filtresinden
+ge\c{c}en \num{25168} Chapman kayd\i\ \"{u}zerinde e\u{g}itildi.
+Kaynak-i\c{c}i test do\u{g}rulu\u{g}u \num{0,868}, makro $F_1$
+\num{0,838}. \.{I}ki takip deneyi ayn\i\ e\u{g}itilmi\c{s} modeli kulland\i:
+(a)~\emph{s\i n\i f-ba\c{s}\i na e\c{s}ik kalibrasyonu} --- her s\i n\i f
+$c$ i\c{c}in $\tau_c$ PTB-XL fold 9 \"{u}zerinde optimize edilir;
+(b)~\emph{PTB-XL ince ayar\i} --- fold 1--8 \"{u}zerinde LR $10^{-5}$'te
+be\c{s} d\"{o}nem.
+
+\begin{table}[t]
+\centering
+\caption{Yedi \c{c}apraz veri seti konfig\"{u}rasyonu \"{u}zerinde PTB-XL
+fold 10 metrikleri. Kesi\c{s}im + PTB-XL ince ayar sat\i r\i\ (\#\,7),
+11-etiket \c{c}\"{o}z\"{u}n\"{u}rl\"{u}\u{g}\"{u}nde Strodthoff'un PTB-XL-yerli
+makro-AUC'sini a\c{s}ar.}
+\label{tab:cross_dataset_tr}
+\begin{tabular}{clccc}
+\hline
+\textbf{\#} & \textbf{Konfig.} & \textbf{Do\u{g}.} & \textbf{Makro F1} & \textbf{Makro AUC} \\
+\hline
+1 & 78-s\i n\i f, 1-kanal, super5-collapsed & 0,359 & 0,205 & 0,587 \\
+2 & 78-s\i n\i f, 12-kanal, super5-collapsed & 0,366 & 0,205 & 0,599 \\
+3 & 5-s\i n\i f, 12-kanal, super5 (kaynak) & 0,385 & 0,221 & 0,556 \\
+4 & 5-s\i n\i f, 12-kanal, super5 + PTB-XL FT & 0,664 & 0,477 & 0,856 \\
+5 & \textbf{11-s\i n\i f kesi\c{s}im (kaynak)} & 0,584 & 0,283 & \textbf{0,838} \\
+6 & \textbf{11-s\i n\i f kesi\c{s}im + kalibrasyon} & \textbf{0,664} & 0,360 & 0,838 \\
+7 & \textbf{11-s\i n\i f kesi\c{s}im + PTB-XL FT} & \textbf{0,814} & \textbf{0,537} & \textbf{0,948} \\
+\hline
+\multicolumn{2}{l}{Strodthoff~\cite{strodthoff2020} (PTB-XL-yerli)} & --- & --- & 0,925 \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{\c{C}apraz veri seti a\c{c}\i \u{g}\i\ k\i smen
+de\u{g}erlendirmedeki etiket \c{c}\"{o}z\"{u}n\"{u}rl\"{u}\u{g}\"{u}n\"{u}n bir
+artefakt\i d\i r.} Model temsilini sabit tutarken, 5-s\i n\i f super5
+\c{c}\"{o}k\"{u}\c{s}\"{u}nden (sat\i r~3) 11-etiket kesi\c{s}imine
+(sat\i r~5) ge\c{c}mek, kaynak-yaln\i z makro AUC'yi \num{0,556}'dan
+\num{0,838}'e, $+0,28$\,pp y\"{u}kseltir.
+
+\textbf{Kalibrasyon tek ba\c{s}\i na kaynak-yaln\i z argmax
+a\c{c}\i \u{g}\i n\i\ kapat\i r.} PTB-XL fold 9 \"{u}zerinde 11 skaler
+e\c{s}ik optimize etmek, AUC'yi de\u{g}i\c{s}tirmeden do\u{g}rulu\u{g}u
+\num{0,584}'ten \num{0,664}'e y\"{u}kseltir. AFIB $F_1$ tek ba\c{s}\i na
+\num{0,015}'ten \num{0,744}'e f\i rlar.
+
+\textbf{\.{I}nce \c{c}\"{o}z\"{u}n\"{u}rl\"{u}kte, hedef-alan ince ayar\i\
+PTB-XL-yerli baseline'\i\ a\c{s}ar.} Be\c{s} d\"{o}nem ince ayar fold 10
+\"{u}zerinde makro AUC \textbf{\num{0,948}} \"{u}retir --- Strodthoff'un
+\num{0,925} de\u{g}erini a\c{s}ar.
+
+\subsection{\c{C}\i kar\i mlar}
+12 kanall\i\ EKG s\i n\i fland\i rmas\i nda hastane korpuslar\i\
+aras\i nda, kaynak-yaln\i z transferin ba\u{g}lay\i c\i\ k\i s\i t\i\
+model de\u{g}il --- de\u{g}erlendirmedeki etiket
+\c{c}\"{o}z\"{u}n\"{u}rl\"{u}\u{g}\"{u} ile s\i n\i f-ba\c{s}\i na karar-s\i n\i r
+kalibrasyonunun kombinasyonudur. Yukar\i da test edilen mimari
+kald\i ra\c{c}lar \c{c}apraz veri seti makro AUC'sini en fazla
+$\pm\num{0,04}$\,pp hareket ettirdi; ayn\i\ model \"{u}zerinde
+de\u{g}erlendirme \c{c}\"{o}z\"{u}n\"{u}rl\"{u}\u{g}\"{u}n\"{u} 5-s\i n\i ftan
+11-s\i n\i fa de\u{g}i\c{s}tirmek bunu $+0,28$\,pp y\"{u}kseltti.
+S\i n\i f-ba\c{s}\i na e\c{s}ik kalibrasyonu s\i f\i r e\u{g}itim
+maliyetinde do\u{g}rulu\u{g}a $+0,08$\,pp ekler.
+
 \section{S\i n\i rl\i l\i klar}
-Tek bir veri setine (Chapman--Shaoxing) ba\u{g}l\i y\i z. PTB-XL\
-\cite{wagner2020} \"{u}zerinde alt\"{o}rnekleme ile ve olmadan
-\c{c}apraz-veri seti do\u{g}rulamas\i\ en yak\i n testtir. Alt\"{o}rnekleme
-fakt\"{o}r\"{u}n\"{u} \num{500} \"{o}rne\u{g}in alt\i nda
+Alt\"{o}rnekleme fakt\"{o}r\"{u}n\"{u} \num{500} \"{o}rne\u{g}in alt\i nda
 karakterize etmedik veya giri\c{s} uzunlu\u{g}unun daha derin / attention
 art\i r\i lm\i\c{s} modellerle etkile\c{s}imini \"{o}l\c{c}medik. Geometrik
 de\u{g}i\c{s}mezlik arg\"{u}man\i, tasar\i m gere\u{g}i kald\i r\i lan
 y\"{u}ksek-frekans i\c{c}eri\u{g}e dayanan alt-tan\i lar (ge\c{c} potansiyeller,
 mikro-alternanslar) i\c{c}in ge\c{c}erli olmayabilir.
+Sec.~\ref{sec:ptbxl} kaynak-yaln\i z genelle\c{s}tirmenin ikinci bir 12
+kanall\i\ korpusa alan kaymas\i\ taraf\i ndan s\i n\i rland\i \u{g}\i n\i\
+g\"{o}sterir; Chapman--Shaoxing'deki kaynak-i\c{c}i do\u{g}ruluk, e\u{g}itim
+zaman\i nda hedef-alan verisi eklenmeden farkl\i\ edinme sistemleri
+kullanan hastanelerdeki da\u{g}\i t\i ma do\u{g}rudan terc\"{u}me edilmez.
 
 \section{Gelecek \c{C}al\i\c{s}malar}
 Beklenen kazan\i m s\i ras\i na g\"{o}re planl\i\ takipler:
-(i) PTB-XL~\cite{wagner2020} \c{c}apraz-veri seti do\u{g}rulamas\i;
-(ii) etiket-taksonomi temizli\u{g}i (\num{78}\,$\rightarrow$\,$\sim$55) ve
-yeniden \c{c}al\i\c{s}t\i rma; (iii) decimate-\num{500} giri\c{s}i \"{u}zerinde
-Attention-CNN-LSTM tam modeli; (iv) $\gamma\in\{1,2,3\}$ ile focal
-loss~\cite{lin2017}; (v) uyarlanabilir per-s\i n\i f e\c{s}ikleme;
-(vi) decimated giri\c{s}te GradCAM ve SHAP ile a\c{c}\i klanabilirlik;
-(vii) Raspberry~Pi~4 \"{u}zerinde INT8 nicemleme ile kenar (edge)
+(i) S\i n\i f-dengelendirilmi\c{s} kay\i p~\cite{cui2019} veya a\c{s}\i r\i\
+\"{o}rnekleme yoluyla HYP-s\i n\i f\i\ kurtarma;
+(ii) birle\c{s}ik-veri seti \c{c}ok-etiket e\u{g}itimi
+(Chapman--Shaoxing~$\cup$~PTB-XL, sigmoid+BCE ile);
+(iii) etiket-taksonomi temizli\u{g}i (\num{78}\,$\rightarrow$\,$\sim$55) ve
+yeniden \c{c}al\i\c{s}t\i rma; (iv) decimate-\num{500} giri\c{s}i \"{u}zerinde
+Attention-CNN-LSTM tam modeli; (v) $\gamma\in\{1,2,3\}$ ile focal
+loss~\cite{lin2017}; (vi) uyarlanabilir per-s\i n\i f e\c{s}ikleme;
+(vii) decimated giri\c{s}te GradCAM ve SHAP ile a\c{c}\i klanabilirlik;
+(viii) Raspberry~Pi~4 \"{u}zerinde INT8 nicemleme ile kenar (edge)
 y\"{u}klemesi.
 
 \section{Sonu\c{c}}
@@ -665,6 +841,9 @@ transmission theory,'' \emph{Trans.~AIEE}, vol.~47, pp.~617--644, 1928.
 \bibitem{scipy2020} P.~Virtanen et~al., ``SciPy 1.0: Fundamental
 algorithms for scientific computing in Python,''
 \emph{Nature Methods}, vol.~17, pp.~261--272, 2020.
+\bibitem{cui2019} Y.~Cui, M.~Jia, T.-Y.~Lin, Y.~Song, and S.~Belongie,
+``Class-balanced loss based on effective number of samples,'' in
+\emph{Proc.~CVPR}, 2019, pp.~9268--9277.
 \end{thebibliography}
 
 \end{document}

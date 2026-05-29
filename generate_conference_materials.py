@@ -312,7 +312,7 @@ def slide_motivation(prs: Presentation) -> None:
         "QRS-morphology learning, or a legacy of the sensor sampling rate?",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30), Cm(14), items)
-    add_footer(slide, "Elaman Nazarkulov  ·  KTMÜ", "1 / 21")
+    add_footer(slide, "Elaman Nazarkulov  ·  KTMÜ", "1 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -336,7 +336,7 @@ def slide_research_question(prs: Presentation) -> None:
         "a length-optimisation artefact, not a modelling artefact.",
     ]
     tb = add_bullets(slide, Cm(2), Cm(10), Cm(30), Cm(8), items, size=Pt(20))
-    add_footer(slide, "Research question", "2 / 21")
+    add_footer(slide, "Research question", "2 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -358,7 +358,7 @@ def slide_related_work(prs: Presentation) -> None:
         "large multi-label 12-lead ECG corpus under otherwise identical conditions.",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(18))
-    add_footer(slide, "Related work", "3 / 21")
+    add_footer(slide, "Related work", "3 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -382,7 +382,7 @@ def slide_dataset(prs: Presentation) -> None:
         "(stratified 68/12/20 train/val/test).",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(8.5), Cm(30.5), Cm(9), right_items, size=Pt(18))
-    add_footer(slide, "Dataset", "4 / 21")
+    add_footer(slide, "Dataset", "4 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -446,7 +446,7 @@ def slide_method(prs: Presentation) -> None:
             add_text(slide, Cm(3.2), yy + Cm(0.85), Cm(28), Cm(1.0),
                      sub, size=Pt(13), color=MUTED, italic=True)
         shape_ids.append(tb.shape_id)
-    add_footer(slide, "Method — pipeline", "5 / 21")
+    add_footer(slide, "Method — pipeline", "5 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, shape_ids)
 
@@ -486,7 +486,7 @@ def slide_decimation(prs: Presentation) -> None:
         "5000-sample baseline (same seed, augmentation, class weights).",
     ]
     tb = add_bullets(slide, Cm(20), Cm(3.5), Cm(12), Cm(10), right, size=Pt(16))
-    add_footer(slide, "Method — decimation", "6 / 21")
+    add_footer(slide, "Method — decimation", "6 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [box.shape_id, tb.shape_id])
 
@@ -536,7 +536,7 @@ def slide_geometry(prs: Presentation) -> None:
             body, size=Pt(12), color=TEXT,
         )
 
-    add_footer(slide, "Why it works · geometric invariance", "7 / 21")
+    add_footer(slide, "Why it works · geometric invariance", "7 / 22")
     add_fade_transition(slide)
 
 
@@ -562,7 +562,7 @@ def slide_experimental_setup(prs: Presentation) -> None:
         "Seed and data splits fixed across configs for direct comparison.",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(9.5), Cm(30.5), Cm(8), rest, size=Pt(17))
-    add_footer(slide, "Experimental setup", "8 / 21")
+    add_footer(slide, "Experimental setup", "8 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -592,7 +592,7 @@ def slide_results_table(prs: Presentation) -> None:
         "change to the plain baseline.",
         size=Pt(16), italic=True, color=TEXT,
     )
-    add_footer(slide, "Results — headline", "9 / 21")
+    add_footer(slide, "Results — headline", "9 / 22")
     add_fade_transition(slide)
 
 
@@ -604,7 +604,7 @@ def slide_results_figure(prs: Presentation) -> None:
         caption="Figure 1. Input length vs. baseline 1D-CNN performance. Test accuracy, macro F1, "
                 "and inference time for all four configurations (Chapman-Shaoxing, 78 classes).",
     )
-    add_footer(slide, "Results — figure", "10 / 21")
+    add_footer(slide, "Results — figure", "10 / 22")
     add_fade_transition(slide)
 
 
@@ -633,7 +633,7 @@ def slide_training_histories(prs: Presentation) -> None:
                 pic.width = int(pic.width * ratio)
         add_text(slide, x, y - Cm(0.6), Cm(15.5), Cm(0.5),
                  label, size=Pt(14), bold=True, color=PRIMARY)
-    add_footer(slide, "Training dynamics", "11 / 21")
+    add_footer(slide, "Training dynamics", "11 / 22")
     add_fade_transition(slide)
 
 
@@ -660,7 +660,7 @@ def slide_per_class(prs: Presentation) -> None:
         "the loss, or the augmentation recipe. The bottleneck was the input.",
         size=Pt(16), italic=True, color=TEXT,
     )
-    add_footer(slide, "Per-class improvement", "12 / 21")
+    add_footer(slide, "Per-class improvement", "12 / 22")
     add_fade_transition(slide)
 
 
@@ -689,7 +689,7 @@ def slide_hybrid_intro(prs: Presentation) -> None:
         "the +9 pp gain, or is one ingredient doing all the work?'",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(18))
-    add_footer(slide, "Hybrid ablation · setup", "13 / 21")
+    add_footer(slide, "Hybrid ablation · setup", "13 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -719,7 +719,7 @@ def slide_hybrid_augment(prs: Presentation) -> None:
         "macro F1 above 0.08, no matter how many leads are fed in.",
     ]
     tb = add_bullets(slide, Cm(18.5), Cm(3.5), Cm(14), Cm(13), items, size=Pt(16))
-    add_footer(slide, "Hybrid ablation · augmentation lever", "14 / 21")
+    add_footer(slide, "Hybrid ablation · augmentation lever", "14 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -751,7 +751,7 @@ def slide_hybrid_channels(prs: Presentation) -> None:
         "is on the decimated input.",
     ]
     tb = add_bullets(slide, Cm(18.0), Cm(3.0), Cm(14.5), Cm(14), items, size=Pt(15))
-    add_footer(slide, "Hybrid ablation · channel count", "15 / 21")
+    add_footer(slide, "Hybrid ablation · channel count", "15 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -788,7 +788,7 @@ def slide_hybrid_deployment(prs: Presentation) -> None:
         "operating point of a single classifier family.",
     ]
     tb = add_bullets(slide, right_x, Cm(3.5), right_w, Cm(13), items, size=Pt(16))
-    add_footer(slide, "Hybrid ablation · deployment", "16 / 21")
+    add_footer(slide, "Hybrid ablation · deployment", "16 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -819,7 +819,7 @@ def slide_speed(prs: Presentation) -> None:
     tb1 = add_bullets(slide, Cm(1.5), Cm(3), Cm(15.5), Cm(14), left,
                       size=Pt(17), bullet="")
     tb2 = add_bullets(slide, Cm(17), Cm(3), Cm(15.5), Cm(14), right, size=Pt(16))
-    add_footer(slide, "Speed", "17 / 21")
+    add_footer(slide, "Speed", "17 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb1.shape_id, tb2.shape_id])
 
@@ -843,7 +843,38 @@ def slide_discussion(prs: Presentation) -> None:
         "constant. The win is purely in the input representation.",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(17))
-    add_footer(slide, "Discussion", "18 / 21")
+    add_footer(slide, "Discussion", "18 / 22")
+    add_fade_transition(slide)
+    add_appear_animations(slide, [tb.shape_id])
+
+
+def slide_cross_dataset(prs: Presentation) -> None:
+    slide = prs.slides.add_slide(_blank_layout(prs))
+    add_title_banner(
+        slide, "PTB-XL Cross-Dataset Validation",
+        subtitle="Domain shift dominates; architecture and label-space do not")
+    rows = [
+        ("Configuration", "Acc", "Macro F1", "Macro AUC"),
+        ("78-class, 1-lead (source-only)", "0.359", "0.205", "0.587"),
+        ("78-class, 12-lead (source-only)", "0.366", "0.205", "0.599"),
+        ("5-class, 12-lead (source-only)", "0.385", "0.221", "0.556"),
+        ("5-class, 12-lead + PTB-XL FT", "0.664", "0.477", "0.856"),
+        ("Strodthoff 2020 (PTB-XL native)", "—", "—", "0.925"),
+    ]
+    add_table(slide, Cm(1.5), Cm(3), Cm(20), Cm(8), rows)
+    items = [
+        "Source-only transfer stalls at ≤ 0.39 accuracy regardless of "
+        "lead count (1 vs 12) or label granularity (78 fine vs 5 super).",
+        "Architectural levers move cross-dataset macro-AUC by ≤ ±0.04 pp.",
+        "Five epochs of fine-tuning on PTB-XL train folds (LR 1e-5) "
+        "close +28.7 pp accuracy and +30.3 pp AUC.",
+        "Fine-tuned macro AUC 0.856 = 87% of Strodthoff's PTB-XL-native 0.925.",
+        "Conclusion: in-distribution efficiency (decimation) and "
+        "cross-distribution transfer (target-domain data) are "
+        "orthogonal axes.",
+    ]
+    tb = add_bullets(slide, Cm(22), Cm(3), Cm(10), Cm(13), items, size=Pt(13))
+    add_footer(slide, "PTB-XL cross-dataset", "19 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -852,18 +883,20 @@ def slide_limitations(prs: Presentation) -> None:
     slide = prs.slides.add_slide(_blank_layout(prs))
     add_title_banner(slide, "Limitations")
     items = [
-        "Single-dataset experiment (Chapman-Shaoxing). PTB-XL cross-dataset validation is the "
-        "next-month priority.",
+        "Source-only PTB-XL transfer is bounded by domain shift; in-distribution accuracy "
+        "does not deploy to a different acquisition system without target-domain fine-tuning.",
+        "HYP class F1 collapses to 0 under naïve fine-tuning (only 2.4% of target-domain "
+        "training records); class-balanced loss is required for rare superclasses.",
         "Sweet-spot for decimation factor is not characterised below 500 samples (50 Hz).",
         "High-frequency information (late-potential notching, micro-alternans) is removed by "
         "design — any downstream task relying on them would need to be re-evaluated.",
         "Baseline 1D-CNN is fixed; the interaction between input length and a deeper CNN, "
-        "or CNN + attention, is not yet measured.",
+        "or CNN + attention, is not yet measured against the cross-dataset baselines.",
         "Clinical confidence score (single-sample softmax) rose from 12.9% to 76.2%, "
         "but still needs per-class calibration for deployment.",
     ]
-    tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(18))
-    add_footer(slide, "Limitations", "19 / 21")
+    tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(17))
+    add_footer(slide, "Limitations", "20 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -872,22 +905,23 @@ def slide_future_work(prs: Presentation) -> None:
     slide = prs.slides.add_slide(_blank_layout(prs))
     add_title_banner(slide, "Future Work")
     items = [
-        "1.  Cross-dataset validation on PTB-XL (100 Hz native) with and without decimation.",
-        "2.  Label-taxonomy clean-up: merge the ≈ 23 'ECG: X' / 'X' duplicates (→ ~55 classes), "
+        "1.  HYP-class recovery via class-balanced loss (Cui et al. 2019) or HYP-targeted "
+        "oversampling; target HYP F1 ≥ 0.5 on PTB-XL fold 10 without regressing NORM/MI/STTC/CD.",
+        "2.  Combined-dataset multi-label training (Chapman-Shaoxing ∪ PTB-XL, sigmoid+BCE); "
+        "target Strodthoff's macro-AUC 0.925 in a single model without dataset-specific fine-tuning.",
+        "3.  Label-taxonomy clean-up: merge the ≈ 23 'ECG: X' / 'X' duplicates (→ ~55 classes), "
         "then rerun len=500 baseline.",
-        "3.  Attention-CNN-LSTM full model on decimate-500 input. Prediction: headroom remains "
-        "mostly in borderline ST-segment / atrial-tachycardia confusions.",
-        "4.  Focal loss γ ∈ {1,2,3} grid search and adaptive per-class thresholding; expected "
-        "extra +1–2 pp macro F1.",
-        "5.  GradCAM + SHAP on decimate-500: do the attention peaks still land on P/QRS/T when "
+        "4.  Attention-CNN-LSTM full model on decimate-500 input, evaluated against both source-only "
+        "and fine-tuned baselines.",
+        "5.  Focal loss γ ∈ {1,2,3} grid search and adaptive per-class thresholding.",
+        "6.  GradCAM + SHAP on decimate-500: do the attention peaks still land on P/QRS/T when "
         "the input is already temporally compressed?",
-        "6.  Edge deployment: INT8 quantisation + anti-aliased decimation should fit on a "
+        "7.  Edge deployment: INT8 quantisation + anti-aliased decimation should fit on a "
         "Raspberry Pi 4 at < 100 ms/sample with < 1 pp accuracy loss.",
-        "7.  Report decimation as a design variable, not a hyper-parameter, in future EKG "
-        "benchmarks.",
+        "8.  Report decimation as a design variable, not a hyper-parameter, in future EKG benchmarks.",
     ]
-    tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(17))
-    add_footer(slide, "Future work", "20 / 21")
+    tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(16))
+    add_footer(slide, "Future work", "21 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -914,7 +948,7 @@ def slide_conclusion(prs: Presentation) -> None:
         "now starting from a much stronger reference point.",
     ]
     tb = add_bullets(slide, Cm(2), Cm(9.5), Cm(30), Cm(8), items, size=Pt(20))
-    add_footer(slide, "Conclusion", "21 / 21")
+    add_footer(slide, "Conclusion", "22 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -961,6 +995,7 @@ def build_presentation() -> Path:
     slide_hybrid_deployment(prs)
     slide_speed(prs)
     slide_discussion(prs)
+    slide_cross_dataset(prs)
     slide_limitations(prs)
     slide_future_work(prs)
     slide_conclusion(prs)
@@ -1241,19 +1276,40 @@ contribution estimates against the decimate-500 baseline are part of our
 future work.
 
 \section{Limitations and Future Work}
-We rely on a single dataset (Chapman--Shaoxing). Cross-dataset validation on
-PTB-XL~\cite{strodthoff2020} with and without the decimation step is the
-most immediate test. We have not characterised the decimation factor below
-\num{500}~samples, or the interaction between input length and deeper or
-attention-augmented models. Nor have we measured the effect of decimation on
-sub-diagnoses that rely on high-frequency information (e.g., late
-potentials), which are removed by design.
+The headline result of this conference paper is in-distribution. A
+cross-dataset extension on PTB-XL~\cite{strodthoff2020} --- reported in full
+in the companion dissertation chapter --- found that source-only transfer of
+the decimate-500 model stalls at accuracy $\le\num{0.39}$ and macro-AUC
+$\le\num{0.60}$ at the 5-class superclass granularity. Two follow-ups
+sharply re-frame this gap. First, re-evaluating the \emph{same} trained
+representation at an 11-label SNOMED $\leftrightarrow$ SCP intersection
+granularity lifts source-only macro-AUC to \num{0.838} without any model
+change; per-class threshold calibration on PTB-XL fold 9 then lifts
+accuracy to \num{0.664} at zero training cost. Second, five epochs of
+PTB-XL fine-tuning on top of the intersection model produce accuracy
+\num{0.814} and \textbf{macro-AUC \num{0.948}} on the held-out fold 10 ---
+exceeding Strodthoff's \num{0.925} macro-AUC obtained by training directly
+on PTB-XL. The in-distribution finding of this paper (anti-aliased
+decimation as the input-representation lever) and the cross-dataset
+findings (label-granularity, calibration, and target-domain data exposure
+as understated transfer levers) are complementary; they bound where
+architectural levers can and cannot move accuracy. We have not
+characterised the decimation factor below \num{500}~samples, or the
+interaction between input length and deeper or attention-augmented models.
+Nor have we measured the effect of decimation on sub-diagnoses that rely on
+high-frequency information (e.g., late potentials), which are removed by
+design.
 
-Planned follow-ups: (i)~PTB-XL cross-dataset, (ii)~label-taxonomy cleanup
-and re-run, (iii)~Attention-CNN-LSTM on decimate-500 input, (iv)~focal
-loss~\cite{lin2017} with $\gamma\in\{1,2,3\}$, (v)~adaptive per-class
-thresholding, (vi)~GradCAM/SHAP on decimated input, (vii)~edge deployment
-via INT8 quantisation on a Raspberry Pi~4.
+Planned follow-ups: (i)~HYP-class recovery via class-balanced
+loss~\cite{cui2019} or oversampling (HYP F1 collapsed to 0 under naive
+fine-tuning due to \SI{2.4}{\percent} target-domain frequency);
+(ii)~combined-dataset multi-label training (Chapman--Shaoxing $\cup$ PTB-XL
+with sigmoid+BCE, targeting Strodthoff's macro-AUC \num{0.925} in a single
+model); (iii)~label-taxonomy cleanup and re-run;
+(iv)~Attention-CNN-LSTM on decimate-500 input; (v)~focal loss~\cite{lin2017}
+with $\gamma\in\{1,2,3\}$; (vi)~adaptive per-class thresholding;
+(vii)~GradCAM/SHAP on decimated input; (viii)~edge deployment via INT8
+quantisation on a Raspberry Pi~4.
 
 \section{Conclusion}
 Anti-aliased decimation of the 12-lead ECG input from \num{5000} to
@@ -1295,6 +1351,9 @@ baseline was not the architecture; it was the input representation.
    \emph{BSPC}, vol.~71, p.~103213, 2022.
 \bibitem{lin2017} T.~Y.~Lin et~al., ``Focal loss for dense object
    detection,'' \emph{ICCV}, 2017.
+\bibitem{cui2019} Y.~Cui, M.~Jia, T.-Y.~Lin, Y.~Song, and S.~Belongie,
+   ``Class-balanced loss based on effective number of samples,''
+   \emph{CVPR}, 2019, pp.~9268--9277.
 \end{thebibliography}
 
 \end{document}
@@ -1417,15 +1476,16 @@ Three explanations combine to produce the observed effect.
 **What this does NOT show.** The result does not imply that attention, recurrent layers, or focal loss are useless. It implies that they were measured against a baseline under-trained in the input dimension, so their reported contribution is an upper bound relative to a lower starting point. Revised contribution estimates against a decimate-500 baseline are part of future work.
 
 ## 6. Limitations and Future Work
-We rely on a single dataset (Chapman–Shaoxing). Cross-dataset validation on PTB-XL [Strodthoff 2020] with and without decimation is the most immediate test. We have not characterised the decimation factor below 500 samples, or the interaction between input length and deeper or attention-augmented models. Nor have we measured the effect of decimation on sub-diagnoses relying on high-frequency information (late potentials, micro-alternans), which are removed by design.
+The headline result of this conference paper is in-distribution. A cross-dataset extension on PTB-XL [Strodthoff 2020] — reported in full in the companion dissertation chapter §7 — found that source-only transfer of the decimate-500 model stalls at accuracy ≤ 0.39 and macro-AUC ≤ 0.60 at the 5-class superclass granularity. Two follow-ups sharply re-frame this gap. First, re-evaluating the *same* trained representation at an 11-label SNOMED↔SCP intersection granularity lifts source-only macro-AUC to **0.838** without any model change; per-class threshold calibration on PTB-XL fold 9 then lifts accuracy to **0.664** at zero training cost. Second, five epochs of PTB-XL fine-tuning on top of the intersection model produce accuracy **0.814** and **macro-AUC 0.948** on the held-out fold 10 — exceeding Strodthoff's 0.925 obtained by training directly on PTB-XL. The in-distribution finding of this paper (anti-aliased decimation as the input-representation lever) and the cross-dataset findings (label-granularity, calibration, and target-domain data exposure as understated transfer levers) are complementary; they bound where architectural levers can and cannot move accuracy. We have not characterised the decimation factor below 500 samples, or the interaction between input length and deeper or attention-augmented models. Nor have we measured the effect of decimation on sub-diagnoses relying on high-frequency information (late potentials, micro-alternans), which are removed by design.
 
-Planned follow-ups: (i) PTB-XL cross-dataset, (ii) label-taxonomy cleanup (78 → ~55) and rerun, (iii) Attention-CNN-LSTM on decimate-500, (iv) focal loss [Lin 2017] γ ∈ {1, 2, 3}, (v) adaptive per-class thresholds, (vi) GradCAM/SHAP on decimated input, (vii) edge deployment via INT8 quantisation on Raspberry Pi 4.
+Planned follow-ups: (i) HYP-class recovery via class-balanced loss [Cui 2019] or oversampling (HYP F1 collapsed to 0 under naive fine-tuning due to 2.4% target-domain frequency); (ii) combined-dataset multi-label training (Chapman–Shaoxing ∪ PTB-XL with sigmoid + BCE, targeting Strodthoff's macro-AUC 0.925 in a single model); (iii) label-taxonomy cleanup (78 → ~55) and rerun; (iv) Attention-CNN-LSTM on decimate-500; (v) focal loss [Lin 2017] γ ∈ {1, 2, 3}; (vi) adaptive per-class thresholds; (vii) GradCAM/SHAP on decimated input; (viii) edge deployment via INT8 quantisation on Raspberry Pi 4.
 
 ## 7. Conclusion
 Anti-aliased decimation of the 12-lead ECG input from 5000 to 500 samples turns a plain 1D-CNN baseline into a model that exceeds the 94.8% accuracy target published for its attention-hybrid successor — without any change to the model, the loss, or the augmentation recipe. The single biggest lever available in our Chapman–Shaoxing baseline was not the architecture; it was the input representation.
 
 ## References
 - [Chen 2021] Chen, X., Wang, Z., McKeown, M. J. (2021). Adaptive support-guided deep learning for physiological signal analysis. IEEE TBME, 68(5), 1573–1584.
+- [Cui 2019] Cui, Y., Jia, M., Lin, T.-Y., Song, Y., Belongie, S. (2019). Class-balanced loss based on effective number of samples. CVPR 2019, 9268–9277.
 - [Hannun 2019] Hannun, A. Y. et al. (2019). Cardiologist-level arrhythmia detection and classification in ambulatory electrocardiograms using a deep neural network. Nature Medicine, 25(1), 65–69.
 - [Iwana 2021] Iwana, B. K., Uchida, S. (2021). An empirical survey of data augmentation for time series classification with neural networks. PLoS ONE, 16(7), e0254841.
 - [Lin 2017] Lin, T. Y., Goyal, P., Girshick, R., He, K., Dollár, P. (2017). Focal loss for dense object detection. ICCV 2017, 2980–2988.

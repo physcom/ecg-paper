@@ -546,23 +546,24 @@ x_down = <span class="tok-fn">decimate</span>(x, factor,
         <div class="eyebrow reveal reveal-1" data-i18n="s12_eyebrow_l">Sınırlılıklar</div>
         <h2 class="reveal reveal-2" data-i18n="s12_title_l">Sınırlılıklar.</h2>
         <ul class="reveal reveal-3" style="margin-top:14px;">
-          <li data-i18n="s12_l1">Tek veri seti: Chapman–Shaoxing.</li>
+          <li data-i18n="s12_l1">Kaynak-yalnız PTB-XL transferi alan kaymasıyla sınırlı (§7.5).</li>
           <li data-i18n="s12_l2">500 örneğin altı henüz karakterize edilmedi.</li>
           <li data-i18n="s12_l3">Yüksek-frekans alt-tanılar (geç potansiyeller) için geçerli olmayabilir.</li>
-          <li data-i18n="s12_l4">Daha derin / attention'lı modellerle etkileşim ölçülmedi.</li>
+          <li data-i18n="s12_l4">HYP-sınıfı ince ayar altında çöker (%2,4 hedef-alan frekansı).</li>
         </ul>
       </div>
       <div>
         <div class="eyebrow reveal reveal-1" data-i18n="s12_eyebrow_f">Gelecek çalışmalar</div>
-        <h2 class="reveal reveal-2" data-i18n="s12_title_f">Yedi takip.</h2>
+        <h2 class="reveal reveal-2" data-i18n="s12_title_f">Sekiz takip.</h2>
         <ol class="reveal reveal-4" style="margin-top:14px; padding-left: 22px;">
-          <li data-i18n="s12_f1">PTB-XL üzerinde çapraz-veri seti doğrulaması.</li>
-          <li data-i18n="s12_f2">Etiket-taksonomi temizliği (78 → ~55).</li>
-          <li data-i18n="s12_f3">Decimate-500 girdisinde Attention-CNN-LSTM.</li>
-          <li data-i18n="s12_f4">Focal loss γ ∈ {1, 2, 3}.</li>
-          <li data-i18n="s12_f5">Uyarlanabilir per-sınıf eşikleme.</li>
-          <li data-i18n="s12_f6">GradCAM / SHAP açıklanabilirlik.</li>
-          <li data-i18n="s12_f7">Raspberry Pi 4 üzerinde INT8 nicemleme.</li>
+          <li data-i18n="s12_f1">Sınıf-dengelendirilmiş kayıp ile HYP-sınıfı kurtarma.</li>
+          <li data-i18n="s12_f2">Birleşik-veri seti çok-etiket eğitimi (CS ∪ PTB-XL).</li>
+          <li data-i18n="s12_f3">Etiket-taksonomi temizliği (78 → ~55).</li>
+          <li data-i18n="s12_f4">Decimate-500 girdisinde Attention-CNN-LSTM.</li>
+          <li data-i18n="s12_f5">Focal loss γ ∈ {1, 2, 3}.</li>
+          <li data-i18n="s12_f6">Uyarlanabilir per-sınıf eşikleme.</li>
+          <li data-i18n="s12_f7">GradCAM / SHAP açıklanabilirlik.</li>
+          <li data-i18n="s12_f8">Raspberry Pi 4 üzerinde INT8 nicemleme.</li>
         </ol>
       </div>
     </div>
@@ -732,18 +733,19 @@ const I18N = {
     s11_aa_p: "Filtresiz strided pooling ön denemelerimizde QRS enerjisini alt frekansa örtüştürür ve baseline'dan da düşük doğruluk verir. Chebyshev-I filtresi, +10 pp F1 ile baseline-altı arasındaki farkı yapar.",
 
     s12_eyebrow_l: "Sınırlılıklar", s12_title_l: "Sınırlılıklar.",
-    s12_l1: "Tek veri seti: Chapman–Shaoxing.",
+    s12_l1: "Kaynak-yalnız PTB-XL transferi alan kaymasıyla sınırlı (§7.5).",
     s12_l2: "500 örneğin altı henüz karakterize edilmedi.",
     s12_l3: "Yüksek-frekans alt-tanılar (geç potansiyeller) için geçerli olmayabilir.",
-    s12_l4: "Daha derin / attention'lı modellerle etkileşim ölçülmedi.",
-    s12_eyebrow_f: "Gelecek çalışmalar", s12_title_f: "Yedi takip.",
-    s12_f1: "PTB-XL üzerinde çapraz-veri seti doğrulaması.",
-    s12_f2: "Etiket-taksonomi temizliği (78 → ~55).",
-    s12_f3: "Decimate-500 girdisinde Attention-CNN-LSTM.",
-    s12_f4: "Focal loss γ ∈ {1, 2, 3}.",
-    s12_f5: "Uyarlanabilir per-sınıf eşikleme.",
-    s12_f6: "GradCAM / SHAP açıklanabilirlik.",
-    s12_f7: "Raspberry Pi 4 üzerinde INT8 nicemleme.",
+    s12_l4: "HYP-sınıfı ince ayar altında çöker (%2,4 hedef-alan frekansı).",
+    s12_eyebrow_f: "Gelecek çalışmalar", s12_title_f: "Sekiz takip.",
+    s12_f1: "Sınıf-dengelendirilmiş kayıp ile HYP-sınıfı kurtarma.",
+    s12_f2: "Birleşik-veri seti çok-etiket eğitimi (CS ∪ PTB-XL).",
+    s12_f3: "Etiket-taksonomi temizliği (78 → ~55).",
+    s12_f4: "Decimate-500 girdisinde Attention-CNN-LSTM.",
+    s12_f5: "Focal loss γ ∈ {1, 2, 3}.",
+    s12_f6: "Uyarlanabilir per-sınıf eşikleme.",
+    s12_f7: "GradCAM / SHAP açıklanabilirlik.",
+    s12_f8: "Raspberry Pi 4 üzerinde INT8 nicemleme.",
 
     s13_eyebrow: "Sonuç",
     s13_t1: "Chapman–Shaoxing baseline'ımızdaki en büyük tek",
@@ -886,18 +888,19 @@ const I18N = {
     s11_aa_p: "A naïve strided pooling without filter folds QRS energy into low frequencies; in our preliminary tests this performed worse than baseline. The Chebyshev-I filter is the difference between +10 pp F1 and below-baseline.",
 
     s12_eyebrow_l: "Limitations", s12_title_l: "Limitations.",
-    s12_l1: "Single dataset: Chapman–Shaoxing.",
+    s12_l1: "Source-only PTB-XL transfer bounded by domain shift (§7.5).",
     s12_l2: "Decimation factor below 500 samples not characterised.",
     s12_l3: "May not hold for high-frequency sub-diagnoses (late potentials).",
-    s12_l4: "Interaction with deeper / attention-augmented models not measured.",
-    s12_eyebrow_f: "Future work", s12_title_f: "Seven follow-ups.",
-    s12_f1: "PTB-XL cross-dataset validation.",
-    s12_f2: "Label-taxonomy cleanup (78 → ~55).",
-    s12_f3: "Attention-CNN-LSTM on decimate-500 input.",
-    s12_f4: "Focal loss γ ∈ {1, 2, 3}.",
-    s12_f5: "Adaptive per-class thresholding.",
-    s12_f6: "GradCAM / SHAP explainability.",
-    s12_f7: "INT8 quantisation on Raspberry Pi 4.",
+    s12_l4: "HYP class collapses under fine-tuning (2.4% target-domain frequency).",
+    s12_eyebrow_f: "Future work", s12_title_f: "Eight follow-ups.",
+    s12_f1: "HYP-class recovery via class-balanced loss.",
+    s12_f2: "Combined-dataset multi-label training (CS ∪ PTB-XL).",
+    s12_f3: "Label-taxonomy cleanup (78 → ~55).",
+    s12_f4: "Attention-CNN-LSTM on decimate-500 input.",
+    s12_f5: "Focal loss γ ∈ {1, 2, 3}.",
+    s12_f6: "Adaptive per-class thresholding.",
+    s12_f7: "GradCAM / SHAP explainability.",
+    s12_f8: "INT8 quantisation on Raspberry Pi 4.",
 
     s13_eyebrow: "Conclusion",
     s13_t1: "The single biggest lever in our",

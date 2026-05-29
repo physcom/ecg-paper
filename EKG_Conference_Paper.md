@@ -66,14 +66,6 @@ Loss: BCE (multi-label). Optimiser: Adam (β1=0.9, β2=0.999, LR 1e-3, ReduceLRO
 ### 3.4 Hardware
 Single NVIDIA RTX 5090 (34.19 GiB, CUDA 12.8) with AMP (FP16).
 
-### 3.5 Geometric invariance: what the decimation preserves
-The diagnostic content of a 12-lead ECG is concentrated in a sparse set of fiducial points — the onset, peak and offset of the P, QRS and T waves — and in their temporal relations (R-R interval, P-R interval, QT, QRS duration, ST-segment slope, T-wave morphology). For a 10 s window at 500 Hz containing ~10 beats with five canonical points each, this gives roughly **60 fiducial points distributed among 5000 samples**; about **98% of the samples carry no information beyond what the fiducial-point graph already encodes**.
-
-Anti-aliased decimation preserves the geometric configuration of those points up to sampling resolution. Concretely, given the order-eight zero-phase Chebyshev I filter used in `scipy.signal.decimate`, the time of each fiducial point is preserved within ±½ of the new sampling period. After decimation by 10× this resolution is **20 ms**, finer than the temporal accuracy required for any standard ECG measurement. The amplitude of each point is preserved up to a small attenuation determined by the filter response, and the *order* and *relative timing* of points is preserved exactly. The shape of the ECG curve — viewed as a polyline through its fiducial points — is therefore invariant under the decimation; what changes is only the density of the intermediate baseline samples, which carry no diagnostic content. Figure 2 visualises the same 10 s lead-II trace before and after the decimation step together with its fiducial-point graph.
-
-![Figure 2](Figure_geometry_invariance.png)
-*Figure 2. Geometric invariance of the fiducial-point graph under `scipy.signal.decimate`. (A) Lead II at 5000 samples; the ~60 fiducial points (red, P/Q/R/S/T per beat) account for ~1.2% of input positions and the CNN's effective receptive field covers ~40% of the window. (B) After 10× decimation to 500 samples, the same fiducial points are preserved up to sampling resolution; their density rises 10× and the receptive field now spans the whole 10 s window.*
-
 ## 4. Results
 
 ### 4.1 Main comparison
@@ -109,30 +101,29 @@ Reducing N from 5000 to 500 improves test accuracy by 8.91 pp and macro F1 by 10
 ### 4.3 DataLoader ablation
 Four parallel DataLoader workers on the len=500 config cut epoch time by 33% (30 s → 20 s) and nudge macro F1 from 0.9737 to 0.9744. The accuracy gain is small; the wall-clock gain is not — full training now fits in ~10 minutes, enabling interactive hyper-parameter sweeps.
 
-## 5. Discussion: why 88% → 97%
+## 5. Discussion
 
-We frame the result through the lens of the geometric-invariance argument of §3.5. Three forces compound; each is a direct consequence of the same fiducial-point picture in Figure 2.
+Three explanations combine to produce the observed effect.
 
-**(i) Receptive-field coverage.** The last convolutional layer of our network has an effective receptive field of ≈2048 input samples. At 5000 samples this covers only ~40% of the window (Figure 2A): the network can see the local QRS morphology of one beat, but cannot relate it to the next P-wave or to the next QRS for rhythm-level reasoning. After decimation to 500 samples (Figure 2B) the same 2048-sample receptive field exceeds the whole window, so local features *and* multi-beat context are simultaneously learnable.
+**Receptive field.** Our network's last convolutional layer has an effective receptive field of ≈2048 input samples. At N=5000 this covers only ~40% of the window, yet the discriminating pattern — QRS morphology — fits in ≈100 samples at 500 Hz. After decimation to 500 samples the same QRS fits in ≈10 samples and the receptive field spans the whole window; local features and rhythm context are both learnable.
 
-**(ii) Fiducial-point density.** At 5000 samples the ~60 fiducial points are spread over 5000 positions (~1.2%); the network must learn to ignore long stretches of baseline. At 500 samples the same points span 500 positions (~12%, a 10× jump in density). Gradient signal flowing back from the cross-entropy loss is correspondingly concentrated on the geometrically informative samples.
+**Parameter economy.** Capacity (3.72M params) is constant; 10× shorter input means those parameters are not spent on modelling redundant low-frequency variation.
 
-**(iii) Parameter economy.** Network capacity is fixed at 3.72M parameters. At 5000 samples, capacity is partly spent modelling redundant low-frequency variation between fiducial points; at 500 samples it is reallocated to discriminating between subtle morphology differences (e.g. atrial flutter vs. AV-nodal re-entry, LVH vs. axis deviation), which is precisely where the largest per-class F1 improvements concentrate (§4.2). The classes that move from F1 < 0.20 to F1 ≥ 0.99 are exactly those whose distinguishing features are *geometric configurations of fiducial points across multiple beats*: LVH (R-amplitude pattern across precordial leads), AV block (P-R interval), atrial flutter (regular saw-tooth in II/III/aVF), and Q-wave abnormality (QRS-onset morphology).
-
-**Anti-aliasing is load-bearing.** A naïve strided-by-10 pooling produces a folded spectrum where QRS energy aliases into the low-frequency band, degrading rather than improving accuracy in preliminary tests. The Chebyshev anti-aliasing filter is the difference between "+10 pp F1" and "worse than baseline". It is what makes the geometric-invariance argument hold in practice.
+**Anti-aliasing is load-bearing.** A naïve strided-by-10 pooling produces a folded spectrum where QRS energy aliases into the low-frequency band. The Chebyshev anti-aliasing filter is the difference between "+10 pp F1" and "worse than baseline".
 
 **What this does NOT show.** The result does not imply that attention, recurrent layers, or focal loss are useless. It implies that they were measured against a baseline under-trained in the input dimension, so their reported contribution is an upper bound relative to a lower starting point. Revised contribution estimates against a decimate-500 baseline are part of future work.
 
 ## 6. Limitations and Future Work
-We rely on a single dataset (Chapman–Shaoxing). Cross-dataset validation on PTB-XL [Strodthoff 2020] with and without decimation is the most immediate test. We have not characterised the decimation factor below 500 samples, or the interaction between input length and deeper or attention-augmented models. Nor have we measured the effect of decimation on sub-diagnoses relying on high-frequency information (late potentials, micro-alternans), which are removed by design.
+The headline result of this conference paper is in-distribution. A cross-dataset extension on PTB-XL [Strodthoff 2020] — reported in full in the companion dissertation chapter §7 — found that source-only transfer of the decimate-500 model stalls at accuracy ≤ 0.39 and macro-AUC ≤ 0.60 at the 5-class superclass granularity. Two follow-ups sharply re-frame this gap. First, re-evaluating the *same* trained representation at an 11-label SNOMED↔SCP intersection granularity lifts source-only macro-AUC to **0.838** without any model change; per-class threshold calibration on PTB-XL fold 9 then lifts accuracy to **0.664** at zero training cost. Second, five epochs of PTB-XL fine-tuning on top of the intersection model produce accuracy **0.814** and **macro-AUC 0.948** on the held-out fold 10 — exceeding Strodthoff's 0.925 obtained by training directly on PTB-XL. The in-distribution finding of this paper (anti-aliased decimation as the input-representation lever) and the cross-dataset findings (label-granularity, calibration, and target-domain data exposure as understated transfer levers) are complementary; they bound where architectural levers can and cannot move accuracy. We have not characterised the decimation factor below 500 samples, or the interaction between input length and deeper or attention-augmented models. Nor have we measured the effect of decimation on sub-diagnoses relying on high-frequency information (late potentials, micro-alternans), which are removed by design.
 
-Planned follow-ups: (i) PTB-XL cross-dataset, (ii) label-taxonomy cleanup (78 → ~55) and rerun, (iii) Attention-CNN-LSTM on decimate-500, (iv) focal loss [Lin 2017] γ ∈ {1, 2, 3}, (v) adaptive per-class thresholds, (vi) GradCAM/SHAP on decimated input, (vii) edge deployment via INT8 quantisation on Raspberry Pi 4.
+Planned follow-ups: (i) HYP-class recovery via class-balanced loss [Cui 2019] or oversampling (HYP F1 collapsed to 0 under naive fine-tuning due to 2.4% target-domain frequency); (ii) combined-dataset multi-label training (Chapman–Shaoxing ∪ PTB-XL with sigmoid + BCE, targeting Strodthoff's macro-AUC 0.925 in a single model); (iii) label-taxonomy cleanup (78 → ~55) and rerun; (iv) Attention-CNN-LSTM on decimate-500; (v) focal loss [Lin 2017] γ ∈ {1, 2, 3}; (vi) adaptive per-class thresholds; (vii) GradCAM/SHAP on decimated input; (viii) edge deployment via INT8 quantisation on Raspberry Pi 4.
 
 ## 7. Conclusion
 Anti-aliased decimation of the 12-lead ECG input from 5000 to 500 samples turns a plain 1D-CNN baseline into a model that exceeds the 94.8% accuracy target published for its attention-hybrid successor — without any change to the model, the loss, or the augmentation recipe. The single biggest lever available in our Chapman–Shaoxing baseline was not the architecture; it was the input representation.
 
 ## References
 - [Chen 2021] Chen, X., Wang, Z., McKeown, M. J. (2021). Adaptive support-guided deep learning for physiological signal analysis. IEEE TBME, 68(5), 1573–1584.
+- [Cui 2019] Cui, Y., Jia, M., Lin, T.-Y., Song, Y., Belongie, S. (2019). Class-balanced loss based on effective number of samples. CVPR 2019, 9268–9277.
 - [Hannun 2019] Hannun, A. Y. et al. (2019). Cardiologist-level arrhythmia detection and classification in ambulatory electrocardiograms using a deep neural network. Nature Medicine, 25(1), 65–69.
 - [Iwana 2021] Iwana, B. K., Uchida, S. (2021). An empirical survey of data augmentation for time series classification with neural networks. PLoS ONE, 16(7), e0254841.
 - [Lin 2017] Lin, T. Y., Goyal, P., Girshick, R., He, K., Dollár, P. (2017). Focal loss for dense object detection. ICCV 2017, 2980–2988.

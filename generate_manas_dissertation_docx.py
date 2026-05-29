@@ -397,22 +397,35 @@ TR = {
     # Section 6 — Limitations & future
     "s6_h": "6. SINIRLILIKLAR ve GELECEK ÇALIŞMALAR",
     "s6_limit": [
-        "Tek bir veri setine (Chapman–Shaoxing) bağlıyız. PTB-XL [11] "
-        "üzerinde çapraz-veri seti doğrulaması en yakın testtir. "
-        "Altörnekleme faktörünü 500 örneğin altında karakterize etmedik "
-        "veya giriş uzunluğunun daha derin / attention artırılmış "
-        "modellerle etkileşimini ölçmedik. Geometrik değişmezlik "
-        "argümanı, tasarım gereği kaldırılan yüksek-frekans içeriğe "
-        "dayanan alt-tanılar (geç potansiyeller, mikro-alternanslar) "
-        "için geçerli olmayabilir.",
-        "Beklenen kazanım sırasına göre planlı takipler: (i) PTB-XL "
-        "çapraz-veri seti doğrulaması; (ii) etiket-taksonomi temizliği "
-        "(78 → ~55) ve yeniden çalıştırma; (iii) decimate-500 girişi "
-        "üzerinde Attention-CNN-LSTM tam modeli; (iv) γ ∈ {1, 2, 3} ile "
-        "focal loss; (v) uyarlanabilir per-sınıf eşikleme; (vi) "
-        "decimated girişte GradCAM ve SHAP ile açıklanabilirlik; "
-        "(vii) Raspberry Pi 4 üzerinde INT8 nicemleme ile kenar "
-        "yüklemesi.",
+        "PTB-XL [11] üzerinde çapraz veri seti doğrulamasını en yakın "
+        "test olarak tamamladık. Decimate-500 modelinin kaynak-yalnız "
+        "transferi kanal sayısı (1 ya da 12) veya etiket çözünürlüğü "
+        "(78 ince ya da 5 süpersınıf) bağımsız olarak PTB-XL fold 10 "
+        "üzerinde doğruluk ≤ 0,39 ve makro-AUC ≤ 0,60'da takılır; "
+        "PTB-XL eğitim katmanları 1–8'de beş dönem ince ayar (AdamW, "
+        "LR 1e-5, etiket-yumuşatma 0,1) doğruluğu 0,664'e, makro-F1'i "
+        "0,477'ye ve makro-AUC'yi 0,856'ya çıkarır — Strodthoff "
+        "2020'nin PTB-XL-yerli makro-AUC 0,925 değerine açığın %87'sini "
+        "kurtarır. Çapraz veri seti darboğazı dolayısıyla mimari veya "
+        "etiket uzayı değil, alan kaymasıdır. HYP-sınıfı F1, hedef-alan "
+        "frekansının %2,4 olması nedeniyle naif ince ayar altında 0'a "
+        "düşer. Altörnekleme faktörünü 500 örneğin altında "
+        "karakterize etmedik veya giriş uzunluğunun daha derin / "
+        "attention artırılmış modellerle etkileşimini ölçmedik. "
+        "Geometrik değişmezlik argümanı, tasarım gereği kaldırılan "
+        "yüksek-frekans içeriğe dayanan alt-tanılar (geç potansiyeller, "
+        "mikro-alternanslar) için geçerli olmayabilir.",
+        "Beklenen kazanım sırasına göre planlı takipler: (i) Sınıf-"
+        "dengelendirilmiş kayıp [Cui 2019] veya aşırı örnekleme yoluyla "
+        "HYP-sınıfı kurtarma; (ii) birleşik-veri seti çok-etiket "
+        "eğitimi (Chapman–Shaoxing ∪ PTB-XL, sigmoid + BCE ile, tek "
+        "modelde Strodthoff'un makro-AUC 0,925'ini hedefleyerek); "
+        "(iii) etiket-taksonomi temizliği (78 → ~55) ve yeniden "
+        "çalıştırma; (iv) decimate-500 girişi üzerinde Attention-CNN-"
+        "LSTM tam modeli; (v) γ ∈ {1, 2, 3} ile focal loss; "
+        "(vi) uyarlanabilir per-sınıf eşikleme; (vii) decimated "
+        "girişte GradCAM ve SHAP ile açıklanabilirlik; (viii) "
+        "Raspberry Pi 4 üzerinde INT8 nicemleme ile kenar yüklemesi.",
     ],
     # Section 7 — Conclusion
     "s7_h": "7. SONUÇ",
@@ -775,22 +788,34 @@ EN = {
     ],
     "s6_h": "6. LIMITATIONS and FUTURE WORK",
     "s6_limit": [
-        "We rely on a single dataset (Chapman–Shaoxing). PTB-XL [11] "
-        "cross-dataset validation with and without decimation is the "
-        "most immediate test. We have not characterised the decimation "
-        "factor below 500 samples or the interaction between input "
-        "length and deeper / attention-augmented models. The "
-        "geometric-invariance argument may not hold for sub-diagnoses "
-        "relying on high-frequency content (late potentials, "
-        "micro-alternans) that are removed by design.",
-        "Planned follow-ups in order of expected payoff: (i) PTB-XL "
-        "cross-dataset validation; (ii) label-taxonomy cleanup "
-        "(78 → ~55) and re-run; (iii) Attention-CNN-LSTM full model on "
-        "decimate-500 input; (iv) focal loss [10] with γ ∈ {1, 2, 3}; "
-        "(v) adaptive per-class thresholding; (vi) GradCAM and SHAP on "
-        "decimated input; (vii) edge deployment via INT8 quantisation "
-        "on a Raspberry Pi 4 targeting <100 ms/sample at <1% accuracy "
-        "loss.",
+        "We have completed PTB-XL [11] cross-dataset validation as the "
+        "most immediate test of generality. Source-only transfer of the "
+        "decimate-500 model stalls at accuracy ≤ 0.39 and macro-AUC "
+        "≤ 0.60 on PTB-XL fold 10 regardless of lead count (1 vs 12) or "
+        "label granularity (78 fine vs 5 superclass); five epochs of "
+        "fine-tuning on PTB-XL training folds 1–8 (AdamW, LR 1e-5, "
+        "label smoothing 0.1) recover accuracy 0.664, macro-F1 0.477 "
+        "and macro-AUC 0.856 — 87% of the gap to Strodthoff 2020's "
+        "PTB-XL-native macro-AUC 0.925. The cross-dataset bottleneck "
+        "is therefore domain shift, not architecture or label space. "
+        "HYP-class F1 collapses to 0 under naïve fine-tuning due to "
+        "2.4% target-domain frequency. We have not characterised the "
+        "decimation factor below 500 samples or the interaction "
+        "between input length and deeper / attention-augmented models. "
+        "The geometric-invariance argument may not hold for "
+        "sub-diagnoses relying on high-frequency content (late "
+        "potentials, micro-alternans) that are removed by design.",
+        "Planned follow-ups in order of expected payoff: (i) HYP-class "
+        "recovery via class-balanced loss [Cui 2019] or oversampling; "
+        "(ii) combined-dataset multi-label training (Chapman–Shaoxing "
+        "∪ PTB-XL with sigmoid + BCE, targeting Strodthoff's macro-AUC "
+        "0.925 in a single model); (iii) label-taxonomy cleanup "
+        "(78 → ~55) and re-run; (iv) Attention-CNN-LSTM full model on "
+        "decimate-500 input; (v) focal loss [10] with γ ∈ {1, 2, 3}; "
+        "(vi) adaptive per-class thresholding; (vii) GradCAM and SHAP "
+        "on decimated input; (viii) edge deployment via INT8 "
+        "quantisation on a Raspberry Pi 4 targeting <100 ms/sample at "
+        "<1% accuracy loss.",
     ],
     "s7_h": "7. CONCLUSION",
     "s7_body": [

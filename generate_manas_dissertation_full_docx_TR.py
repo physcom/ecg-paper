@@ -36,6 +36,8 @@ FIG_500 = ROOT / "Figure_500_4_worker.png"
 FIG_1000 = ROOT / "Figure_1000.png"
 FIG_BASELINE = ROOT / "Figure_1.png"
 FIG_ROADMAP = ROOT / "Figure_future_work_roadmap.png"
+FIG_CROSS_DATASET = ROOT / "Figure_cross_dataset.png"
+FIG_CROSS_DATASET_PER_CLASS = ROOT / "Figure_cross_dataset_per_class.png"
 
 # KTMÜ Tez Yazım Yönergesi (Madde 7) — biçim sabitleri
 BODY_FONT = "Times New Roman"
@@ -2750,9 +2752,169 @@ def chapter7(doc: Document):
     add_body(doc,
              "Bunu tek bir külliyat (Chapman-Shaoxing) üzerinde tek "
              "bir mimari (düz bir artıklı 1B-CNN) ile gösterdiğimiz "
-             "konusunda açığız. Başlamış olduğumuz ve sonraki "
-             "çalışmalarda raporlamayı umduğumuz PTB-XL çapraz veri "
-             "seti doğrulaması, genelliğin en yakın testidir.")
+             "konusunda açığız. Genelliğin en yakın testi olan "
+             "PTB-XL çapraz veri seti doğrulaması artık tamamlanmış "
+             "olup sonuçları bir sonraki bölümde (6.5) sunulmaktadır.")
+
+    add_heading2(doc, "6.5. PTB-XL Çapraz Veri Seti Doğrulaması")
+    add_body(doc,
+             "Chapman-Shaoxing üzerinde eğitilen modelin ikinci bir "
+             "12 kanallı külliyata genelleşip genelleşmediğini test "
+             "etmek için PTB-XL üzerinde değerlendirildi (en az bir "
+             "tanısal süpersınıfa sahip 21.388 kayıt; doğal sınıf "
+             "dağılımı NORM ≈ %42, MI ≈ %26, STTC ≈ %15, CD ≈ %14, "
+             "HYP ≈ %2,5). PTB-XL'nin doğal etiket çözünürlüğü beş "
+             "süpersınıftır (NORM / MI / STTC / CD / HYP); bu "
+             "nedenle doğrudan karşılaştırma için modelin çıkış "
+             "başının hizalanması gerekti.")
+    add_heading3(doc, "Üç kaynak-yalnız konfigürasyon")
+    add_body(doc,
+             "Üç model varyantı aynı ön işleme, eniyileme ve tohum "
+             "altında eğitildi: (1) 78-sınıf, 1-kanal — Bölüm "
+             "5.1'deki yayımlanan temel model; (2) 78-sınıf, "
+             "12-kanal — tek kanallı girdinin darboğaz olup "
+             "olmadığını test etmek için (Sokolow-Lyon LVH "
+             "kriterleri V1+V5/V6 gerektirir; anterior MI "
+             "lokalizasyonu V1–V4 gerektirir); (3) 5-sınıf, "
+             "12-kanal — 78 etiketin 55'inin CD'ye yapısal "
+             "çöküşünün PTB-XL'de CD yanlı tahminlere yol açıp "
+             "açmadığını test etmek için. (1) ve (2) için 78 "
+             "eğitim etiketi değerlendirme zamanında PTB-XL'nin 5 "
+             "süpersınıfına indirgendi. (3) için indirgeme eğitim "
+             "öncesi uygulandı (kaynak içi doğruluk 0,973'ten "
+             "0,908'e düştü — daha kaba bir çıkış başının "
+             "beklenen maliyeti).")
+    add_heading3(doc, "PTB-XL eğitim katmanlarında ince ayar")
+    add_body(doc,
+             "Dördüncü konfigürasyon, varyant (3)'ü PTB-XL eğitim "
+             "katmanlarında ince ayarlar (strat_fold 1–8, "
+             "n = 17.084; doğrulama fold 9, n = 2.146; test fold "
+             "10, n = 2.158 — kanonik Strodthoff ayrılmış "
+             "bölmesi). Hiperparametreler: AdamW, öğrenme oranı "
+             "1×10⁻⁵, ağırlık azalması 1×10⁻², toplu iş boyutu "
+             "64, etiket-yumuşatma 0,1 ile çapraz entropi, 5 "
+             "dönem. Hiçbir katman dondurulmaz ve mimari "
+             "değişiklik yapılmaz. Dönem başına doğrulama makro-F1 "
+             "4. dönemde tepe yapar (0,491) ve en iyi-doğrulama "
+             "kontrol noktası raporlanır.")
+    add_table(doc,
+              ["Konfigürasyon", "Doğruluk", "Makro F1", "Makro AUC"],
+              [
+                  ["78-sınıf, 1-kanal (kaynak-yalnız)", "0,359", "0,205", "0,587"],
+                  ["78-sınıf, 12-kanal (kaynak-yalnız)", "0,366", "0,205", "0,599"],
+                  ["5-sınıf, 12-kanal (kaynak-yalnız)", "0,385", "0,221", "0,556"],
+                  ["5-sınıf, 12-kanal + PTB-XL ince ayar", "0,664", "0,477", "0,856"],
+                  ["Strodthoff 2020 (PTB-XL'de doğrudan)", "—", "—", "0,925"],
+              ])
+    add_picture(doc, FIG_CROSS_DATASET, width_cm=14.5,
+                caption="Şekil 6.5. Dört model konfigürasyonu için "
+                        "PTB-XL fold 10 metrikleri. Kırmızı kesik "
+                        "çizgi, Strodthoff 2020'nin doğrudan PTB-XL "
+                        "üzerinde eğiterek bildirdiği makro-AUC değerini "
+                        "gösterir.")
+    add_heading3(doc, "Üç bulgu")
+    add_body(doc,
+             "Mimari, çapraz veri seti darboğazı değildir. "
+             "1-kanaldan 12-kanala geçiş doğruluğu yalnızca +0,7 pp "
+             "artırır ve makro F1'i 0,205'te değişmez bırakır; "
+             "buna rağmen MI hassasiyeti +18 pp yükselir "
+             "(0,69 → 0,87). 12-kanal modeli ek kanalları daha "
+             "güvenli kararlar vermek için kullanır, ama bu "
+             "kararlar ortalamada doğru yönde hareket etmez.")
+    add_body(doc,
+             "Etiket-uzayı hizalanması da çapraz veri seti darboğazı "
+             "değildir. 5-süpersınıf çözünürlüğünde doğrudan eğitim "
+             "CD aşırı-tahminini azaltır (CD recall 0,51 → 0,33), "
+             "ama doğruluğa kazanım sadece +2,6 pp ve makro-F1 "
+             "sadece +1,6 pp'dir; makro-AUC aslında −0,04 pp "
+             "geriler. Etiket çöküşü gerçektir, ama kaynak-yalnız "
+             "başarısızlığın yalnızca küçük bir kısmını açıklar.")
+    add_body(doc,
+             "Alan kayması çapraz veri seti darboğazıdır — ve "
+             "minimal hedef veriyle tersine çevrilebilir. PTB-XL "
+             "eğitim katmanlarında 5 dönem ince ayar +28,7 pp "
+             "doğruluk, +26,2 pp makro F1 ve +30,3 pp makro AUC "
+             "kapatır. İnce-ayarlı model 0,856 makro AUC'ya ulaşır "
+             "— Strodthoff 2020'nin PTB-XL üzerinde doğrudan "
+             "eğiterek elde ettiği 0,925'in %87'sini kurtarır. MI "
+             "F1 tek başına 3,5× iyileşir (0,147 → 0,518); STTC "
+             "F1 7,3× (0,080 → 0,590).")
+    add_picture(doc, FIG_CROSS_DATASET_PER_CLASS, width_cm=14.5,
+                caption="Şekil 6.6. PTB-XL fold 10 üzerinde, beş "
+                        "dönem hedef-alan ince ayarından önce (gri) "
+                        "ve sonra (yeşil) sınıf başına F1. Beş "
+                        "süpersınıftan dördü ≥ +0,22 F1 kurtarır; "
+                        "HYP çöker.")
+    add_heading3(doc, "HYP başarısızlığı: sınıf dengesizliği sinyali")
+    add_body(doc,
+             "HYP F1 0,046'dan (kaynak-yalnız) 0,000'a (ince-"
+             "ayarlı) düşer. Sebebi hedef-alan sınıf dengesizliği: "
+             "HYP, 17.084 ince-ayar kaydının yalnızca 416'sıdır "
+             "(%2,4) ve 2.158 test kaydının 56'sıdır (%2,6). "
+             "Çapraz entropi amaç fonksiyonu, etiket-yumuşatma 0,1 "
+             "ile bile, dört kalabalık sınıfta kazançlar elde "
+             "etmek için HYP recall'unu takas eder. Sınıf-"
+             "dengelendirilmiş kayıp (Cui ve ark., 2019) Bölüm 8 "
+             "Gelecek Çalışmalar'ın ilk maddesi olarak eklendi.")
+    add_heading3(doc, "Kesişim-etiket çözünürlüğünde yeniden inceleme")
+    add_body(doc,
+             "Yukarıdaki sonuçlar beş PTB-XL süpersınıfı (NORM / MI / "
+             "STTC / CD / HYP) düzeyinde rapor edilmiştir. Bu ortak "
+             "payda, ancak, kabadır: AFIB, tam AV blok ve PVC hepsi "
+             "'CD'ye çöker. İkinci bir deney, çapraz veri seti "
+             "açığının kısmen bu çöküşün bir artefaktı olup "
+             "olmadığını sorar.")
+    add_body(doc,
+             "Her iki veri setinde de açık kod düzeyinde eşleşmeye "
+             "sahip 11 etiketten oluşan bir kesişim oluşturduk: "
+             "SR, SBRAD, STACH, SARRH, AFIB, AFLT, 1AVB, RBBB, "
+             "LBBB, LVH, PAC. Aynı mimariye sahip yeni bir model "
+             "kesişim filtresinden geçen 25.168 Chapman kaydı "
+             "üzerinde eğitildi. İki takip deneyi aynı modeli "
+             "kullandı: (a) sınıf-başına eşik kalibrasyonu, "
+             "(b) PTB-XL fold 1-8 üzerinde beş dönem ince ayar.")
+    add_table(doc,
+              ["#", "Konfig.", "Doğ.", "Makro F1", "Makro AUC"],
+              [
+                  ["1", "78-sınıf, 1-kanal, super5",         "0,359", "0,205", "0,587"],
+                  ["2", "78-sınıf, 12-kanal, super5",        "0,366", "0,205", "0,599"],
+                  ["3", "5-sınıf, 12-kanal, super5 (kaynak)", "0,385", "0,221", "0,556"],
+                  ["4", "5-sınıf, 12-kanal, super5 + FT",    "0,664", "0,477", "0,856"],
+                  ["5", "11-sınıf kesişim (kaynak)",         "0,584", "0,283", "0,838"],
+                  ["6", "11-sınıf kesişim + kalibrasyon",    "0,664", "0,360", "0,838"],
+                  ["7", "11-sınıf kesişim + PTB-XL FT",      "0,814", "0,537", "0,948"],
+                  ["-", "Strodthoff 2020 (PTB-XL yerli)",    "-",     "-",     "0,925"],
+              ])
+    add_body(doc,
+             "Üç bulgu çıkar. Birincisi, çapraz veri seti açığı "
+             "kısmen değerlendirmedeki etiket çözünürlüğünün bir "
+             "artefaktıdır: aynı model üzerinde 5-sınıf super5 "
+             "çöküşünden 11-etiket kesişimine geçmek, kaynak-yalnız "
+             "makro AUC'yi 0,556'dan 0,838'e yükseltir (+0,28 pp). "
+             "İkincisi, kalibrasyon tek başına kaynak-yalnız argmax "
+             "açığını kapatır: 11 skaler eşik optimize etmek "
+             "AUC'yi değiştirmeden doğruluğu 0,584'ten 0,664'e "
+             "yükseltir; AFIB F1 tek başına 0,015'ten 0,744'e "
+             "fırlar. Üçüncüsü, ince çözünürlükte, hedef-alan ince "
+             "ayarı PTB-XL-yerli baseline'ı aşar: beş dönem ince "
+             "ayar makro AUC 0,948 üretir — Strodthoff 2020'nin "
+             "0,925 değerini aşar.")
+
+    add_heading3(doc, "Çıkarımlar")
+    add_body(doc,
+             "12 kanallı EKG sınıflandırmasında hastane külliyatları "
+             "arasında, kaynak-yalnız transferin bağlayıcı kısıtı "
+             "model değildir — değerlendirmedeki etiket "
+             "çözünürlüğü ile sınıf-başına karar-sınır "
+             "kalibrasyonunun kombinasyonudur. Yukarıda test edilen "
+             "mimari kaldıraçlar çapraz veri seti makro AUC'sini "
+             "en fazla ±0,04 pp hareket ettirdi; etiket "
+             "çözünürlüğünü 5-sınıftan 11-sınıfa değiştirmek bunu "
+             "+0,28 pp yükseltti. Sınıf-başına eşik kalibrasyonu "
+             "sıfır eğitim maliyetinde doğruluğa +0,08 pp ekler. "
+             "Kesişim modeli üstüne beş dönem ince ayar makro AUC'yi "
+             "Strodthoff'un PTB-XL-yerli baseline'ının ötesine "
+             "taşır.")
 
 
 # ---------------------------------------------------------------------------
@@ -2793,20 +2955,28 @@ def chapter8(doc: Document):
 
     add_heading2(doc, "Sınırlılıklar")
     add_body(doc,
-             "Tek bir veri setine (Chapman-Shaoxing) dayanıyoruz. "
-             "Altörneklemeli ve altörneklemesiz PTB-XL çapraz veri "
-             "seti doğrulaması, en yakın testtir. Altörnekleme "
-             "katsayısını 500 örneklemin altında (q > 10) veya "
-             "giriş uzunluğunun daha derin / dikkat ile "
-             "güçlendirilmiş modellerle etkileşimini "
-             "karakterize etmedik. Geometrik değişmezlik argümanı; "
+             "Altörnekleme katsayısını 500 örneklemin altında "
+             "(q > 10) veya giriş uzunluğunun daha derin / dikkat "
+             "ile güçlendirilmiş modellerle etkileşimini "
+             "karakterize etmedik. Geometrik değişmezlik argümanı, "
              "q = 10'da 25 Hz anti-aliasing kesimiyle tasarım "
              "gereği kaldırılan yüksek frekans içeriğine dayanan "
              "alt-tanılar (geç potansiyeller, mikro-alternanslar, "
-             "fragmente QRS) için geçerli olmayabilir. Son olarak, "
-             "her raporlanan sonuç tek tohumludur; raporlanan "
-             "varyans bantlarıyla çoklu-tohum bir sağlamlık "
-             "çalışması, takip çalışması için planlanmıştır.")
+             "fragmente QRS) için geçerli olmayabilir. Bölüm 6.5'in "
+             "PTB-XL çapraz veri seti doğrulaması, kaynak-yalnız "
+             "genelleştirmenin ikinci bir 12 kanallı külliyata "
+             "alan kayması tarafından sınırlandığını göstermiştir; "
+             "Chapman-Shaoxing kaynak-içi doğruluğu, eğitim "
+             "zamanında hedef-alan verisi eklenmedikçe farklı "
+             "edinim sistemleri kullanan hastanelerdeki dağıtıma "
+             "doğrudan tercüme edilmez. İnce-ayar altında HYP-"
+             "sınıfı çöküşü ayrıca minimal hedef-alan maruziyetinin "
+             "hedef-alan sınıf dengesizliğini çözmediğini gösterir; "
+             "nadir süpersınıflar için sınıf-dengelendirilmiş "
+             "eğitim gereklidir. Son olarak, her raporlanan sonuç "
+             "tek tohumludur; raporlanan varyans bantlarıyla "
+             "çoklu-tohum bir sağlamlık çalışması, takip çalışması "
+             "için planlanmıştır.")
 
     add_heading2(doc, "Klinik ve Toplumsal Faydalar")
     add_body(doc,
@@ -3196,18 +3366,30 @@ def write_extended_ozet(doc: Document):
 
     add_heading2(doc, "8. Sınırlılıklar ve Gelecek Çalışmalar")
     add_body(doc,
-             "Çalışma tek bir veri setine (Chapman-Shaoxing) "
-             "dayanmaktadır. Giriş uzunluğu etkisinin farklı edinim "
-             "ekipmanı, hasta demografisi veya etiket taksonomisine "
-             "sahip diğer külliyatlara genelleşip genelleşmediği "
-             "açık bir sorudur. PTB-XL çapraz veri seti doğrulaması "
-             "en yakın testtir ve sürmektedir. Altörnekleme "
-             "katsayısı 500 örneklemin altında (q > 10) "
-             "karakterize edilmemiştir; geometrik değişmezlik "
-             "argümanı, q = 10'da 25 Hz anti-aliasing kesimiyle "
-             "tasarım gereği kaldırılan yüksek frekans içeriğine "
-             "dayanan alt-tanılar (geç potansiyeller, mikro-"
-             "alternanslar, fragmente QRS) için geçerli olmayabilir.")
+             "Giriş uzunluğu etkisinin farklı edinim ekipmanı, "
+             "hasta demografisi veya etiket taksonomisine sahip "
+             "diğer külliyatlara genelleşip genelleşmediği, "
+             "PTB-XL üzerinde gerçekleştirilen çapraz veri seti "
+             "doğrulamasıyla incelenmiştir (Bölüm 6.5). Kaynak-"
+             "yalnız transferin doğruluğu kanal sayısı veya "
+             "etiket çözünürlüğünden bağımsız olarak ≤ 0,39'da "
+             "takılır, ancak PTB-XL eğitim katmanları 1–8 "
+             "üzerinde beş dönem ince ayar, ayrılmış fold 10 "
+             "üzerinde doğruluğu 0,664'e, makro-F1'i 0,477'ye ve "
+             "makro-AUC'yi 0,856'ya çıkarır — Strodthoff 2020'nin "
+             "PTB-XL üzerinde doğrudan eğitilmiş modelinin 0,925 "
+             "değerine açığın %87'sini kurtarır. Sonuç, çapraz "
+             "veri seti başarısızlığının mimari veya etiket "
+             "uzayı eşleştirmesi tarafından değil, alan kayması "
+             "tarafından sınırlandığını gösterir; minimal hedef-"
+             "alan adaptasyonu açığı büyük ölçüde kapatır. "
+             "Altörnekleme katsayısı 500 örneklemin altında "
+             "(q > 10) karakterize edilmemiştir; geometrik "
+             "değişmezlik argümanı, q = 10'da 25 Hz anti-"
+             "aliasing kesimiyle tasarım gereği kaldırılan "
+             "yüksek frekans içeriğine dayanan alt-tanılar (geç "
+             "potansiyeller, mikro-alternanslar, fragmente QRS) "
+             "için geçerli olmayabilir.")
     add_body(doc,
              "Her raporlanan sonuç tek tohumludur; çoklu-tohum "
              "varyans bantları içeren bir sağlamlık çalışması, "

@@ -113,7 +113,7 @@ def slide_motivation(prs):
         "alıcı alan uzunluğu mu, yoksa sensör örnekleme hızının bir kalıntısı mı?",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30), Cm(14), items)
-    add_footer(slide, "Elaman Nazarkulov  ·  KTMÜ", "1 / 21")
+    add_footer(slide, "Elaman Nazarkulov  ·  KTMÜ", "1 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -137,7 +137,7 @@ def slide_research_question(prs):
         "uzunluk-optimizasyonu kaynaklıdır — modelleme kaynaklı değildir.",
     ]
     tb = add_bullets(slide, Cm(2), Cm(10), Cm(30), Cm(8), items, size=Pt(20))
-    add_footer(slide, "Araştırma sorusu", "2 / 21")
+    add_footer(slide, "Araştırma sorusu", "2 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -160,7 +160,7 @@ def slide_related_work(prs):
         "baseline CNN doğruluğunun giriş uzunluğuna göre sistematik karşılaştırması yok.",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(18))
-    add_footer(slide, "İlgili çalışmalar", "3 / 21")
+    add_footer(slide, "İlgili çalışmalar", "3 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -184,7 +184,7 @@ def slide_dataset(prs):
         "(katmanlı 68/12/20 eğitim/doğrulama/test).",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(8.5), Cm(30.5), Cm(9), right_items, size=Pt(18))
-    add_footer(slide, "Veri seti", "4 / 21")
+    add_footer(slide, "Veri seti", "4 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -223,7 +223,7 @@ def slide_method(prs):
             add_text(slide, Cm(3.2), yy + Cm(0.85), Cm(28), Cm(1.0),
                      sub, size=Pt(13), color=MUTED, italic=True)
         shape_ids.append(tb.shape_id)
-    add_footer(slide, "Yöntem — hat", "5 / 21")
+    add_footer(slide, "Yöntem — hat", "5 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, shape_ids)
 
@@ -263,7 +263,7 @@ def slide_decimation(prs):
         "(aynı seed, veri artırma, sınıf ağırlıkları).",
     ]
     tb = add_bullets(slide, Cm(20), Cm(3.5), Cm(12), Cm(10), right, size=Pt(16))
-    add_footer(slide, "Yöntem — altörnekleme", "6 / 21")
+    add_footer(slide, "Yöntem — altörnekleme", "6 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [box.shape_id, tb.shape_id])
 
@@ -307,7 +307,7 @@ def slide_geometry(prs):
             body, size=Pt(12), color=TEXT,
         )
 
-    add_footer(slide, "Neden işe yarıyor · geometrik değişmezlik", "7 / 21")
+    add_footer(slide, "Neden işe yarıyor · geometrik değişmezlik", "7 / 22")
     add_fade_transition(slide)
 
 
@@ -333,7 +333,7 @@ def slide_experimental_setup(prs):
         "Seed ve veri ayırmaları konfig boyunca sabit — doğrudan karşılaştırma için.",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(9.5), Cm(30.5), Cm(8), rest, size=Pt(17))
-    add_footer(slide, "Deneysel düzenek", "8 / 21")
+    add_footer(slide, "Deneysel düzenek", "8 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -362,7 +362,7 @@ def slide_results_table(prs):
         "bir ön işleme değişikliğiyle aşılmıştır.",
         size=Pt(16), italic=True, color=TEXT,
     )
-    add_footer(slide, "Bulgular — manşet", "9 / 21")
+    add_footer(slide, "Bulgular — manşet", "9 / 22")
     add_fade_transition(slide)
 
 
@@ -374,7 +374,7 @@ def slide_results_figure(prs):
         caption="Şekil 1. Giriş uzunluğuna göre temel 1D-CNN performansı. Dört konfigürasyon "
                 "için test doğruluğu, makro F1 ve çıkarım süresi (Chapman–Shaoxing, 78 sınıf).",
     )
-    add_footer(slide, "Bulgular — şekil", "10 / 21")
+    add_footer(slide, "Bulgular — şekil", "10 / 22")
     add_fade_transition(slide)
 
 
@@ -402,7 +402,7 @@ def slide_training_histories(prs):
                 pic.width = int(pic.width * ratio)
         add_text(slide, x, y - Cm(0.6), Cm(15.5), Cm(0.5),
                  label, size=Pt(14), bold=True, color=PRIMARY)
-    add_footer(slide, "Eğitim dinamiği", "11 / 21")
+    add_footer(slide, "Eğitim dinamiği", "11 / 22")
     add_fade_transition(slide)
 
 
@@ -429,7 +429,7 @@ def slide_per_class(prs):
         "dokunulmadan ≥ 0,95'a yükselir. Darboğaz, girdiydi.",
         size=Pt(16), italic=True, color=TEXT,
     )
-    add_footer(slide, "Sınıf bazında iyileşme", "12 / 21")
+    add_footer(slide, "Sınıf bazında iyileşme", "12 / 22")
     add_fade_transition(slide)
 
 
@@ -458,7 +458,7 @@ def slide_hybrid_intro(prs):
         "kaynağı mı, yoksa içeriklerden biri tüm işi mi yapıyor?'",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(18))
-    add_footer(slide, "Hibrit ablation · düzenek", "13 / 21")
+    add_footer(slide, "Hibrit ablation · düzenek", "13 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -487,7 +487,7 @@ def slide_hybrid_augment(prs):
         "yeterli gradyanı asla biriktiremez — kaç kanal beslersek besleyelim.",
     ]
     tb = add_bullets(slide, Cm(18.5), Cm(3.5), Cm(14), Cm(13), items, size=Pt(16))
-    add_footer(slide, "Hibrit ablation · veri artırma kolu", "14 / 21")
+    add_footer(slide, "Hibrit ablation · veri artırma kolu", "14 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -519,7 +519,7 @@ def slide_hybrid_channels(prs):
         "kolu değil, dağıtım seçimidir.",
     ]
     tb = add_bullets(slide, Cm(18.0), Cm(3.0), Cm(14.5), Cm(14), items, size=Pt(15))
-    add_footer(slide, "Hibrit ablation · kanal sayısı", "15 / 21")
+    add_footer(slide, "Hibrit ablation · kanal sayısı", "15 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -556,7 +556,7 @@ def slide_hybrid_deployment(prs):
         "hastane-sınıfı işletme noktası olarak okunmalıdır.",
     ]
     tb = add_bullets(slide, right_x, Cm(3.5), right_w, Cm(13), items, size=Pt(16))
-    add_footer(slide, "Hibrit ablation · dağıtım", "16 / 21")
+    add_footer(slide, "Hibrit ablation · dağıtım", "16 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -587,7 +587,7 @@ def slide_speed(prs):
     tb1 = add_bullets(slide, Cm(1.5), Cm(3), Cm(15.5), Cm(14), left,
                       size=Pt(17), bullet="")
     tb2 = add_bullets(slide, Cm(17), Cm(3), Cm(15.5), Cm(14), right, size=Pt(16))
-    add_footer(slide, "Hız", "17 / 21")
+    add_footer(slide, "Hız", "17 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb1.shape_id, tb2.shape_id])
 
@@ -612,7 +612,38 @@ def slide_discussion(prs):
         "sabit tutulmuştur. Kazanç tamamen girdi temsilinde.",
     ]
     tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(17))
-    add_footer(slide, "Tartışma", "18 / 21")
+    add_footer(slide, "Tartışma", "18 / 22")
+    add_fade_transition(slide)
+    add_appear_animations(slide, [tb.shape_id])
+
+
+def slide_cross_dataset(prs):
+    slide = prs.slides.add_slide(_blank_layout(prs))
+    add_title_banner(
+        slide, "PTB-XL Çapraz-Veri Seti Doğrulaması",
+        subtitle="Alan kayması baskındır; mimari ve etiket-uzayı baskın değildir")
+    rows = [
+        ("Konfigürasyon", "Doğ.", "Makro F1", "Makro AUC"),
+        ("78-sınıf, 1-kanal (kaynak-yalnız)", "0,359", "0,205", "0,587"),
+        ("78-sınıf, 12-kanal (kaynak-yalnız)", "0,366", "0,205", "0,599"),
+        ("5-sınıf, 12-kanal (kaynak-yalnız)", "0,385", "0,221", "0,556"),
+        ("5-sınıf, 12-kanal + PTB-XL FT", "0,664", "0,477", "0,856"),
+        ("Strodthoff 2020 (PTB-XL yerli)", "—", "—", "0,925"),
+    ]
+    add_table(slide, Cm(1.5), Cm(3), Cm(20), Cm(8), rows)
+    items = [
+        "Kaynak-yalnız transfer kanal sayısı (1'e karşı 12) veya etiket "
+        "çözünürlüğü (78 ince'ye karşı 5 süpersınıf) fark etmeksizin ≤ 0,39 "
+        "doğrulukta takılır.",
+        "Mimari kaldıraçlar çapraz-veri seti makro-AUC'sini ≤ ±0,04 pp hareket ettirir.",
+        "PTB-XL eğitim katmanlarında beş dönem ince ayar (LR 1e-5) "
+        "+28,7 pp doğruluk ve +30,3 pp AUC kapatır.",
+        "İnce-ayarlı makro AUC 0,856 = Strodthoff'un PTB-XL-yerli 0,925'inin %87'si.",
+        "Sonuç: kaynak-içi verimlilik (altörnekleme) ve "
+        "çapraz-dağıtım transferi (hedef-alan verisi) ortogonal eksenlerdir.",
+    ]
+    tb = add_bullets(slide, Cm(22), Cm(3), Cm(10), Cm(13), items, size=Pt(13))
+    add_footer(slide, "PTB-XL çapraz-veri seti", "19 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -621,20 +652,25 @@ def slide_limitations(prs):
     slide = prs.slides.add_slide(_blank_layout(prs))
     add_title_banner(slide, "Sınırlamalar")
     items = [
-        "Tek-veri-seti deneyi (Chapman–Shaoxing). PTB-XL veri setleri arası doğrulama "
-        "önümüzdeki ayın önceliği.",
+        "Kaynak-yalnız PTB-XL transferi alan kaymasıyla sınırlıdır; kaynak-içi "
+        "doğruluk hedef-alan ince ayarı olmadan farklı bir edinim sistemine "
+        "doğrudan dağıtılmaz.",
+        "HYP-sınıfı F1 naif ince ayar altında 0'a düşer (hedef-alan eğitim "
+        "kayıtlarının yalnızca %2,4'ü); nadir süpersınıflar için sınıf-"
+        "dengelendirilmiş kayıp gereklidir.",
         "Altörnekleme faktörünün 500 örneğin (50 Hz) altında ki tatlı noktası "
         "henüz karakterize edilmemiştir.",
         "Yüksek frekanslı bilgi (geç-potansiyel notching, mikro-alternans) tasarım "
         "gereği kaldırılır — bunlara dayanan herhangi bir alt görev yeniden "
         "değerlendirilmelidir.",
         "Temel 1D-CNN sabittir; giriş uzunluğu ile daha derin bir CNN veya "
-        "CNN + attention etkileşimi henüz ölçülmemiştir.",
+        "CNN + attention etkileşimi henüz çapraz-veri seti baseline'larına karşı "
+        "ölçülmemiştir.",
         "Klinik güven skoru (tek örnek softmax) %12,9'dan %76,2'ye yükselmiştir, "
         "ancak dağıtım için sınıf-bazlı kalibrasyon hala gereklidir.",
     ]
-    tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(18))
-    add_footer(slide, "Sınırlamalar", "19 / 21")
+    tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(17))
+    add_footer(slide, "Sınırlamalar", "20 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -643,24 +679,26 @@ def slide_future_work(prs):
     slide = prs.slides.add_slide(_blank_layout(prs))
     add_title_banner(slide, "Gelecek Çalışmalar")
     items = [
-        "1.  PTB-XL üzerinde (yerli 100 Hz) altörneklemeli ve altörneklemesiz "
-        "veri setleri arası doğrulama.",
-        "2.  Etiket taksonomisi temizliği: ≈ 23 'EKG: X' / 'X' kopyasını birleştir "
+        "1.  Sınıf-dengelendirilmiş kayıp (Cui ve ark. 2019) veya HYP-hedefli "
+        "aşırı örnekleme yoluyla HYP-sınıfı kurtarma; NORM/MI/STTC/CD "
+        "gerilemeden PTB-XL fold 10'da HYP F1 ≥ 0,5 hedeflenir.",
+        "2.  Birleşik-veri seti çok-etiket eğitimi (Chapman-Shaoxing ∪ PTB-XL, "
+        "sigmoid+BCE); tek modelde Strodthoff'un makro-AUC 0,925'i hedeflenir.",
+        "3.  Etiket taksonomisi temizliği: ≈ 23 'EKG: X' / 'X' kopyasını birleştir "
         "(→ ~55 sınıf) ve len=500 baseline'ı yeniden çalıştır.",
-        "3.  Decimate-500 girdisi üzerinde attention-CNN-LSTM tam model. Tahmin: "
-        "geri kalan iyileşme çoğunlukla sınırda ST-segment / atriyal-taşikardi "
-        "karışıklıklarında olacak.",
-        "4.  Focal loss γ ∈ {1,2,3} grid araması ve uyarlanabilir sınıf bazında "
-        "eşikleme; beklenen ekstra +1–2 pp makro F1.",
-        "5.  Decimate-500 üzerinde GradCAM + SHAP: girdi zaten zamansal olarak "
+        "4.  Decimate-500 girdisi üzerinde attention-CNN-LSTM tam model, hem kaynak-"
+        "yalnız hem de ince-ayarlı baseline'lara karşı değerlendirilmiş.",
+        "5.  Focal loss γ ∈ {1,2,3} grid araması ve uyarlanabilir sınıf bazında "
+        "eşikleme.",
+        "6.  Decimate-500 üzerinde GradCAM + SHAP: girdi zaten zamansal olarak "
         "sıkıştırıldığında attention zirveleri hâlâ P/QRS/T üzerine düşüyor mu?",
-        "6.  Kenar dağıtımı: INT8 kuantizasyon + anti-aliasing'li altörnekleme, "
+        "7.  Kenar dağıtımı: INT8 kuantizasyon + anti-aliasing'li altörnekleme, "
         "Raspberry Pi 4'e < 100 ms/örnek ile < 1 pp doğruluk kaybıyla sığmalıdır.",
-        "7.  Gelecek EKG kıyaslamalarında altörneklemeyi tasarım değişkeni olarak "
+        "8.  Gelecek EKG kıyaslamalarında altörneklemeyi tasarım değişkeni olarak "
         "raporla — hiper-parametre olarak değil.",
     ]
-    tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(17))
-    add_footer(slide, "Gelecek çalışmalar", "20 / 21")
+    tb = add_bullets(slide, Cm(1.5), Cm(3), Cm(30.5), Cm(14), items, size=Pt(16))
+    add_footer(slide, "Gelecek çalışmalar", "21 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -687,7 +725,7 @@ def slide_conclusion(prs):
         "kalıyor — artık çok daha güçlü bir referans noktasından başlayarak.",
     ]
     tb = add_bullets(slide, Cm(2), Cm(9.5), Cm(30), Cm(8), items, size=Pt(19))
-    add_footer(slide, "Sonuç", "21 / 21")
+    add_footer(slide, "Sonuç", "22 / 22")
     add_fade_transition(slide)
     add_appear_animations(slide, [tb.shape_id])
 
@@ -729,6 +767,7 @@ def build_presentation() -> Path:
     slide_hybrid_deployment(prs)
     slide_speed(prs)
     slide_discussion(prs)
+    slide_cross_dataset(prs)
     slide_limitations(prs)
     slide_future_work(prs)
     slide_conclusion(prs)
