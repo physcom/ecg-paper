@@ -1762,6 +1762,13 @@ Yazar, tez danışmanlığı ve geometrik-değişmezlik çerçevelendirmesi üze
 
 
 def main() -> None:
+    # The text embedded in this script is the withdrawn version (leaky 88.43 -> 97.34 % result and
+    # two non-existent references). EKG_Dissertation_Paper_*.md are now written by hand from the
+    # corrected results, so this generator must not overwrite them.
+    raise SystemExit(
+        "generate_dissertation.py holds the withdrawn text and is disabled; "
+        "edit EKG_Dissertation_Paper_EN.md directly."
+    )
     files = {
         OUT / "EKG_Dissertation_Paper_EN.tex": EN_TEX.lstrip(),
         OUT / "EKG_Dissertation_Paper_EN.md":  EN_MD,

@@ -1,292 +1,436 @@
-# Anti-Aliased Decimation as the Decisive Step in 12-Lead ECG Classification: From 88.43% to 97.34% on Chapman–Shaoxing with a Plain 1D-CNN
+# Reference-Node Methods for 12-Lead ECG Classification Under a Leakage-Free, Multi-Seed Protocol: Null Results and a Confirmed Gain from Model Averaging
 
 **Elaman Nazarkulov**
 Department of Computer Engineering, Kyrgyz–Turkish Manas University, Bishkek, Kyrgyzstan
 elaman.job@gmail.com
 
-## Abstract
-Automatic 12-lead electrocardiogram (ECG) classification is conventionally performed on the raw 500 Hz × 10 s signal of 5000 samples per lead. We show that this default is the **decisive** design choice for a baseline 1D convolutional neural network (1D-CNN) on the Chapman–Shaoxing corpus (45,152 records, 78 multi-label classes). Replacing the input with an anti-aliased decimation to 500 samples (effective 50 Hz) using `scipy.signal.decimate` raises test accuracy from **88.43% to 97.34%** and macro-F1 from **0.8713 to 0.9737**, while reducing single-sample inference from **89.88 ms to 27.20 ms**. The eleven baseline failure classes (F1 < 0.60, minimum 0.022 for Left Ventricular Hypertrophy) recover uniformly to F1 ≥ 0.95. We frame the result through a geometric-invariance argument: the diagnostic content of an ECG lives in a sparse set of fiducial points (P, Q, R, S, T per beat, ~60 per 10 s window), which the Chebyshev-I anti-aliasing filter preserves up to ±10 ms. Reducing 5000 → 500 samples increases fiducial-point density 10× and lets the CNN's effective receptive field span the entire window. We argue that input length is an under-reported design variable in ECG benchmarks and that aspirational numbers in recent literature may partly reflect length-optimisation rather than model-architecture contributions.
+> **Status (2026-11-13).** This text replaces an earlier version, titled "Anti-Aliased Decimation as the Decisive Step in 12-Lead ECG Classification: From 88.43% to 97.34% …". That version is withdrawn: its headline figures were produced by a pipeline with data leakage and are invalid, and two of its references do not exist. Every number below comes from the corrected pipeline, and the result files are listed in §9.
 
-**Keywords:** electrocardiogram, 12-lead ECG, deep learning, 1D convolutional neural network, anti-aliased decimation, multi-label classification, signal preprocessing, fiducial points, geometric invariance.
+## Abstract
+
+**Background.** An earlier version of this work reported that a plain 1D-CNN reached 97.34 % accuracy on the Chapman–Shaoxing 12-lead ECG corpus. An audit found that the pipeline behind this figure was invalid: augmented copies of records were created before the train/test split, so near-copies of training records sat in the test set. The thesis method, the "reference-node method", had never been evaluated on a correct pipeline.
+
+**Methods.**
+- *Pipeline.* We rebuilt the pipeline so that the split comes first, augmentation is applied on the fly to the training split only, labels follow the official SNOMED CT mapping, and duplicate records are removed.
+- *Data and model.* Chapman–Shaoxing/Ningbo (43,630 records, 11 diagnoses shared with PTB-XL, 12 leads, 100 Hz) and a residual 1D-CNN (3.72 M parameters). Evaluation is on a held-out Chapman split and, without fine-tuning, on PTB-XL.
+- *Statistics.* Every comparison uses five seeds, a paired bootstrap per seed and a decision rule fixed in advance: an effect counts only if it is significant in at least 4 of 5 seeds.
+- *What was tested.*
+  1. Three readings of "reference node": a fiducial-point time warp used as augmentation; the supervisors' greedy curve simplification, used as features, as an order-free summary and as an augmentation; and the support-vector-machine reading in the thesis proposal.
+  2. A separate experiment in which six training changes were selected on validation data only and the winner was confirmed once on unseen seeds.
+
+**Results.**
+- *Baseline.* In-domain macro-AUROC 0.950. Zero-shot on PTB-XL it falls to 0.888; Chapman pre-training followed by fine-tuning raises it to 0.959.
+- *Reference-node readings.* No reading improved the classifier overall.
+  - The fiducial warp had no detectable effect (Δ ≤ 0.002; effects above about ±0.02 excluded).
+  - Curve-simplification features alone reached macro-F1 0.123, against 0.720 for the CNN. Their order-free summary scored below the same summary built on uniformly spaced samples.
+  - Adding that summary to the CNN raised in-domain macro-F1 (+0.0145), but uniform samples gave the same gain, and the zero-shot part was not confirmed on new seeds.
+  - Curve-simplification rebuilds used as augmentation had no detectable effect.
+  - An SVM head lowered macro-AUROC. Its macro-F1 was no better than a logistic head on the same embedding.
+- *Model averaging.* The only change that passed both stages was an ensemble of five CNNs. Against its own first member it raised Chapman macro-F1 by +0.014 and PTB-XL macro-AUROC by +0.019 (each significant in 4 of 5 groups), with no metric worse.
+
+**Conclusions.** On a correct pipeline, none of the reference-node readings tested improves the classifier overall. The earlier figures are invalid. The one confirmed improvement is a standard deep ensemble, at five times the compute.
+
+**Keywords:** electrocardiogram, 12-lead ECG, deep learning, data leakage, cross-dataset transfer, data augmentation, curve simplification, deep ensembles, pre-registration.
 
 ## 1. Introduction
-Deep convolutional neural networks now match or exceed cardiologist-level performance on automatic 12-lead ECG interpretation [1]–[3]. The standard input representation feeds the network the raw signal at its acquisition rate (most commonly 500 Hz), producing 5000 samples per lead for a 10-second segment. The choice is rarely revisited: data augmentation [4],[5], support-node interpolation [6],[7], and hybrid recurrent or attention architectures [3],[8] are routinely evaluated on top of this fixed input.
 
-A baseline 1D-CNN trained on Chapman–Shaoxing [9] in a prior phase of this thesis reached only 88.43% test accuracy and macro-F1 0.8713, with 11 of its 78 labels collapsing below F1 < 0.60. The natural reaction was to plan attention layers, recurrent encoders, focal loss [10] and label-taxonomy cleanup. This paper tests a contrary hypothesis: that the 5000-sample input already carries more temporal redundancy than the CNN can usefully exploit, and that a one-line preprocessing change — anti-aliased decimation to 500 samples — preserves every diagnostically relevant feature while concentrating gradient signal on them.
+Deep 1D convolutional networks reach cardiologist-level accuracy on single-lead rhythm classification [1], and open corpora such as PTB-XL [2] and Chapman–Shaoxing [10] have made 12-lead benchmarks routine [3]–[5]. ECG-specific augmentation is a common way to try to improve such models [13].
+
+This thesis set out to evaluate a "reference-node method" for 12-lead ECG classification. Earlier versions of this work reported 88.43 % → 97.34 % accuracy with a plain CNN, and a conference paper [6] reported results from the same pipeline. These numbers did not survive an audit of the training pipeline:
+- augmented copies were generated before the train/test split, so the test set held near-copies of training records;
+- a hand-written SNOMED CT map gave several codes the wrong diagnosis;
+- multi-label records were forced into one softmax label.
+
+This kind of leakage is a known source of inflated results in applied machine learning [7]. The earlier results are withdrawn.
+
+The phrase "reference-node method" also turned out to cover three different things:
+- **R1, fiducial warp.** An augmentation that moves the P, QRS and T boundaries of each beat and resamples the signal. This is the implementation that existed in the project code.
+- **R2, curve simplification.** The supervisors' algorithm. It greedily deletes the sample point whose removal changes the polyline least, keeps 500 of 5,000 points per lead (the "reference nodes"), and describes each lead by the lengths of the resulting segments.
+- **R3, SVM.** The approved thesis proposal lists the method as "reference node method (SVM)".
+
+This paper does not decide which of these the thesis title intends. It tests all three.
+
+**Contributions.**
+1. A leakage-free, label-corrected pipeline and baseline, with the size of the dataset-shift and lead-reduction effects measured on five seeds (§3–§4).
+2. A controlled evaluation of all three reference-node readings under one fixed decision rule (§5). Every reading is null or harmful.
+3. An analysis of *why* R2 fails: features laid out by position cannot be compared across records, and the simplification selects worse points than uniform sampling (§5.2).
+4. A two-stage protocol that selects on validation data and confirms once on unseen seeds. It confirms a five-CNN ensemble as the only overall improvement among six candidates (§6).
+
+## 2. Related work
+
+**Deep ECG classification.**
+- Hannun et al. [1] trained a 34-layer CNN on single-lead ambulatory ECGs.
+- Strodthoff et al. [3] benchmarked CNNs, recurrent networks and other models on PTB-XL [2], using 100 Hz inputs.
+- The PhysioNet/CinC Challenges of 2020 and 2021 [4], [5] pooled several 12-lead corpora and published the SNOMED CT mappings used here.
+
+**Leakage.** Kapoor and Narayanan [7] list leakage between training and test data among the most common causes of irreproducible machine-learning results. Augmentation applied before splitting is one instance.
+
+**Augmentation and training changes.**
+- Iwana and Uchida [13] survey augmentation for time series.
+- Mixup [17] trains on convex combinations of input pairs and their labels.
+- Averaging iterates [18] and its exponential-moving-average variant smooth the optimisation trajectory.
+- Time and frequency masking [19] is a standard augmentation in speech recognition.
 
-### Contributions
-1. A controlled comparison of input lengths {5000, 1000, 500} on Chapman–Shaoxing with identical model, augmentation, optimiser, seed, and split (§5).
-2. Evidence that a 10× decimation of the input is responsible for the bulk of the gap between a plain 1D-CNN baseline and the attention-hybrid 94.8% target commonly cited in the literature [8].
-3. A per-class recovery analysis showing all eleven F1 < 0.60 failure classes returning to F1 ≥ 0.95 without touching model, loss, or augmentation; together with a geometric-invariance argument that explains why (§3.4, §6).
+**Ensembles and calibration.**
+- Deep ensembles [16] average several independently trained networks. They are known to be among the most robust predictors under dataset shift [20].
+- Temperature scaling [15] is the usual post hoc fix for miscalibrated probabilities.
+
+## 3. Data, pipeline and protocol
+
+### 3.1 Data
+
+**Training corpus.**
+- The PhysioNet 12-lead database [9], [11] combines the Chapman–Shaoxing [10] and Ningbo collections: 10 s records at 500 Hz.
+- Byte-identical records are removed before splitting.
+- Diagnoses are mapped from SNOMED CT with the CinC 2021 tables [5].
 
-## 2. Related Work
-**Deep ECG classification.** Rajpurkar et al. [1] and Hannun et al. [2] reached cardiologist-level performance on 91,232 ambulatory ECGs across 12–14 rhythm classes. Strodthoff et al. [3] benchmark CNN, RNN, and Transformer on PTB-XL [11] using a downsampled 100 Hz (1000-sample) input for resource reasons and still report macro-AUC 0.925. Oh et al. [8] report 94.8% accuracy on variable-length heartbeats with a CNN–LSTM hybrid; this is the explicit target of our previous-phase thesis report.
+**Task.** Eleven diagnoses have one-to-one SNOMED CT ↔ SCP-ECG equivalents:
 
-**Augmentation and imbalance.** Iwana & Uchida [4] survey time-series augmentation. GAN-based synthesis [5] and support-guided fiducial-point interpolation [6],[7] dominate ECG-specific recipes. Focal loss [10] and inverse-frequency reweighting are standard responses to class imbalance.
+| Code | Diagnosis |
+|---|---|
+| SR | sinus rhythm |
+| SBRAD | sinus bradycardia |
+| STACH | sinus tachycardia |
+| SARRH | sinus arrhythmia |
+| AFIB | atrial fibrillation |
+| AFLT | atrial flutter |
+| PAC | premature atrial contraction |
+| 1AVB | first-degree AV block |
+| RBBB | right bundle branch block |
+| LBBB | left bundle branch block |
+| LVH | left ventricular hypertrophy |
+
+- A record with several diagnoses takes the first in a fixed priority order.
+- The 43,630 records are split into training (29,668), validation (5,236) and test (8,726). The training split is then capped at 5,000 records per class (26,064). Validation and test keep their natural prevalence.
+
+**External corpus.** PTB-XL 1.0.3 [2], with the same label rule:
+- fold 10 (n = 2,085) is the zero-shot test set;
+- fold 9 (n = 2,083) and folds 1–8 (n = 16,618) are used where stated.
+
+### 3.2 Leakage audit
+
+| Problem in the earlier pipeline | Fix |
+|---|---|
+| Augmented copies created before the train/test split | Split real records first; augment on the fly, training split only (checked by an assertion) |
+| Class cap applied before the split (artificially balanced test set) | Cap the training split only |
+| Hand-written SNOMED CT map with wrong names (e.g. PVC labelled "PAC") | Official CinC 2021 mapping [5] |
+| Multi-label records forced into one softmax label | Fixed priority rule for the 11-class task; multi-label output for the fine-grained 67-finding task |
+| 87 byte-identical recordings | Removed before splitting |
+| Decimation ×10 (effective bandwidth about 20 Hz) | Decimation ×5, to 100 Hz |
+| Checkpoint selected on accuracy; train and validation losses differed | One loss for both; checkpoint selected on validation macro-F1 (single-label) or macro-AUROC (multi-label) |
+
+With leakage removed, mild augmentation no longer changes macro-F1 (§5.1). The earlier "0.07 → 0.97" jump with augmentation [6] was entirely leakage.
+
+### 3.3 Preprocessing and model
+
+**Preprocessing**, identical for both corpora:
+1. take the central 10 s (5,000 samples);
+2. remove the mean;
+3. apply a 4th-order Butterworth band-pass, 0.5–40 Hz, with zero phase;
+4. decimate ×5 to 100 Hz (1,000 samples) with SciPy's anti-aliasing `decimate` [12];
+5. z-score each lead.
+
+**Model.** A residual 1D-CNN with 3.72 M parameters:
+- a stem convolution with 64 channels and kernel 7;
+- four residual blocks with 128, 256, 512 and 512 channels;
+- global average pooling;
+- fully connected layers 512 → 256 → 128 → 11, with dropout 0.5 and 0.3.
+
+The 128-dimensional vector before the last layer is the **embedding** used in §5.
+
+**Training.**
+- Class-weighted cross-entropy (weights clipped to [0.2, 5]) with label smoothing 0.1.
+- AdamW [14], learning rate 10⁻³, weight decay 10⁻².
+- The learning rate halves on a validation plateau; batch size 128.
+- Early stopping on validation macro-F1 with patience 10.
+
+### 3.4 Statistical protocol
+
+**Protocols.**
+- *§5–§6.* Every experiment has a written protocol, fixed before it was run, and settings were not changed after results were seen. Three items were added after results and are marked where they appear:
+  - the clarification that only seeds with the sign of the mean count (experiment 1; it changes no primary conclusion);
+  - the uniform-sample control of G2-B;
+  - the cross-seed t-intervals.
+- *§4.* The dataset-shift and lead-reduction hypotheses have numeric thresholds in the thesis research plan. They are reported here as measurements, not as tests fixed in advance.
+
+**Endpoints and replication.**
+- The co-primary endpoints are Chapman test macro-F1 and PTB-XL fold-10 macro-AUROC.
+- Every arm is trained with five seeds. In §4–§5 a seed sets the split, the initialisation and the augmentation draws.
+
+**Paired bootstrap.** Two arms trained with the same seed are compared on the same records, with 1,000 resamples and a two-sided p-value per seed.
+
+**Decision rule.**
+- "Improves": the mean difference is positive, and p < 0.05 in at least 4 of 5 seeds, counting only seeds whose difference has the sign of the mean.
+- "Harms": the mirror image.
+- Otherwise: "no detectable effect".
+
+**Confidence intervals.** Cross-seed 95 % t-intervals are reported as descriptive values. They do not change any verdict.
+
+## 4. Baseline under dataset and lead shift
+
+**Dataset shift** (11 classes, 12 leads, seeds 42–46). These results are reported in full in a companion manuscript [8]. The in-domain and zero-shot rows are the `mild` training arm, the same runs as the `mild` row in §5.1.
+
+| Arm | Trained on | Macro-F1 | Macro-AUROC |
+|---|---|---:|---:|
+| In-domain (Chapman test) | Chapman | 0.723 ± 0.006 | 0.950 ± 0.004 |
+| Zero-shot (PTB-XL fold 10) | Chapman | 0.508 ± 0.018 | 0.888 ± 0.011 |
+| From scratch (PTB-XL fold 10) | PTB-XL folds 1–8 | 0.603 ± 0.029 | 0.943 ± 0.006 |
+| Pre-trained + fine-tuned (PTB-XL fold 10) | Chapman → PTB-XL folds 1–8 | **0.673 ± 0.014** | **0.959 ± 0.003** |
+
+- **Cost of the shift.** Moving from in-domain to zero-shot costs 0.062 macro-AUROC and 0.215 macro-F1.
+- **Pre-training versus training from scratch.** Chapman pre-training beats training from scratch by +0.017 ± 0.008 AUROC and +0.070 ± 0.039 F1, significant in 4 of 5 seeds for both metrics.
+- **Why five seeds matter.** Seed 42 alone shows no AUROC effect (+0.003, p = 0.46).
+
+**Lead reduction** (fine-grained task, 67 findings, multi-label, seeds 42–46).
+
+| Leads | Macro-AUROC | ECE before → after temperature scaling |
+|---:|---:|---|
+| 12 | 0.951 ± 0.004 | 0.034 → 0.032 |
+| 6 (I, II, V1, V2, V3, V5) | 0.950 ± 0.001 | 0.035 → 0.033 |
+| 3 (I, II, V2) | 0.946 ± 0.002 | 0.038 → 0.036 |
+| 1 (I) | 0.906 ± 0.005 | 0.054 → 0.040 |
 
-**Sampling-rate choice.** Despite extensive ablations of architecture and augmentation, input sampling rate is configured once and not revisited. To our knowledge no prior large-scale 12-lead study reports a controlled input-length ablation as its primary result.
+Going from 12 leads to one costs very different amounts by class group:
 
-## 3. Method
+| Class group | Δ AUROC (12 → 1 lead) |
+|---|---:|
+| NORM | −0.002 |
+| rhythm | −0.013 |
+| conduction | −0.025 |
+| hypertrophy | −0.035 |
+| ST/T | −0.054 |
+| infarction | −0.093 |
+| morphology | −0.126 |
+
+- **Where the loss happens.** Almost all of it occurs between three leads and one.
+- **Calibration.** The ECE ratio between one lead and twelve is 1.60 ± 0.22 before temperature scaling [15] and 1.26 ± 0.10 after it.
+
+## 5. Three readings of "reference node"
+
+### 5.1 R1: fiducial-point warp as augmentation
+
+**Implementation.** The existing code finds P, Q, R, S and T in each lead (a Pan–Tompkins-style detector), inserts cubic-interpolated nodes into each segment, and resamples the signal to its original length.
+
+**Defects** (checked on 200 Chapman records):
+- it is deterministic, so it always produces the same copy;
+- each lead is warped separately, so R-peak offsets between leads I and II change by more than 10 ms in 20.5 % of records;
+- it only lengthens segments: median QRS +7.6 %, PR +3.8 %;
+- in 3 % of records it returns a signal of the wrong length.
+
+**Corrected variant.**
+- Fiducial points are found once, in lead II, and one time warp is applied to all 12 leads.
+- Each segment is randomly stretched or shrunk (QRS within ±8 %, other segments within ±4 %) on every draw.
+- The signal is resampled with Catmull–Rom interpolation.
+
+**Arms** (seeds 42–46, 25 runs):
+- `none`;
+- `mild` (scale, noise, shift);
+- `extras`: shift ±50 ms, amplitude scale, 0.5 Hz baseline wander and 20 dB noise, without the warp;
+- `refnode_orig`: the original warp, then the `extras` steps;
+- `refnode_corr`: the corrected warp, then the `extras` steps.
 
-### 3.1 Dataset
-Chapman–Shaoxing 12-lead ECG database [9]: 45,152 records sampled at 500 Hz, 10 s each, annotated with 78 multi-label diagnostic categories. Class imbalance is severe: the four most-frequent classes account for over 34,000 raw records, while 30+ classes have fewer than 50 examples.
-
-### 3.2 Preprocessing pipeline
-1. Resample to 500 Hz (sinc interpolation).
-2. Bandpass 0.5–150 Hz (Butterworth order 4) + 50 Hz notch.
-3. High-pass 0.5 Hz for baseline-wander removal.
-4. Per-lead Z-score + ±3σ clipping.
-5. Fixed 10 s segmentation to [12 × 5000].
-6. SQI ≥ 0.85 filter (62,543 of 67,037 retained).
-7. **Decimation step (this paper)** — applied only in non-baseline configs.
-8. Support-node augmentation [7]: 3× common, 10× rare; target 4,500 samples/class.
-
-Stratified 68/12/20 train/val/test split fixed with a single seed across all configurations.
-
-### 3.3 Anti-aliased decimation
-Let x ∈ ℝ^(12×N) with N=5000. The decimation step is one call:
-
-```python
-x_down = scipy.signal.decimate(
-    x, q,
-    ftype='iir',     # Chebyshev type-I low-pass
-    n=8,             # filter order
-    zero_phase=True  # forward-backward, preserves phase
-)
-```
-
-with q ∈ {1, 5, 10} giving 5000 / 1000 / 500 output samples. The Chebyshev-I filter cutoff sits at the new Nyquist [13], so any spectral content that would alias into the QRS band is removed.
-
-### 3.4 Geometric invariance: what the decimation preserves
-The diagnostic content of a 12-lead ECG is concentrated in a sparse set of fiducial points — onset, peak, offset of P, QRS, T waves — and their temporal relations (R-R, P-R, QT, QRS duration, ST slope, T-wave morphology). For a 10 s window at 500 Hz with ~10 beats × 5 canonical points each, this gives **~60 fiducial points distributed among 5000 samples**; about **98% of samples carry no information beyond what the fiducial-point graph already encodes**.
-
-The Chebyshev-I anti-aliasing filter applied in forward-backward mode preserves the geometric configuration up to sampling resolution. The time of each fiducial point is preserved within ±½ of the new sampling period; after 10× decimation this resolution is **20 ms**, well below any standard ECG measurement tolerance. The amplitude is preserved up to a small filter-response attenuation, and the **order** and **relative timing** of points is preserved exactly.
-
-The shape of the ECG curve — viewed as a polyline through its fiducial points — is therefore invariant under decimation. Figure 1 visualises the same lead-II trace before and after the step together with its fiducial-point graph.
-
-![Figure 1](Figure_geometry_invariance.png)
-*Figure 1. Geometric invariance of the fiducial-point graph under `scipy.signal.decimate`. (A) Lead II at 5000 samples; ~60 fiducial points (red, P/Q/R/S/T per beat) account for ~1.2% of input positions and the CNN's effective receptive field covers ~40% of the window. (B) After 10× decimation to 500 samples, the same fiducial points are preserved up to sampling resolution; their density rises 10× and the receptive field now spans the whole 10 s window.*
-
-### 3.5 From the Reference-Node Method to Anti-Aliased Decimation: A Geometric-Invariance Bridge
-
-The thesis was originally framed around the **reference-node (support-node) method** [6,7] — an augmentation technique that interpolates new ECG samples around physiologically meaningful fiducial points (P, Q, R, S, T) using cubic-spline support nodes. The *intuition* of that method is the one developed in §3.4: the diagnostic content of an ECG lives in a sparse fiducial-point graph, and any preprocessing that respects that graph should help the network. The reference-node method respects the graph by *resampling near* it; anti-aliased decimation respects the graph by *globally low-pass filtering and subsampling* without altering the fiducial-point positions.
-
-We argue that anti-aliased decimation is therefore the **CNN-optimal member** of a broader **reference-node method family**, defined by the shared geometric-invariance property:
-
-- **Support-node interpolation** [6,7] — adds new samples *at* the fiducial-point graph; suitable for waveform-by-waveform analyses.
-- **Anti-aliased decimation** (this work) — preserves the fiducial-point graph while removing redundant baseline interpolation; suitable for fixed-input-length CNN classifiers.
-- **Attention mechanisms** [3,8] — *learn* which positions in the input correspond to the fiducial-point graph; suitable for sequence-to-sequence models.
-
-The empirical contribution of this dissertation is to show that, for a fixed-architecture 1D-CNN baseline on Chapman–Shaoxing, the second member of this family (decimation) accounts for the bulk of the gap between baseline (88.43%) and the reference attention-hybrid target (94.8%). The reference-node method's intuition is preserved; only its implementation is exchanged for one that is mathematically simpler and computationally cheaper, and that maps cleanly onto the CNN's receptive-field constraints (§6).
-
-This framing reconciles the thesis title's commitment to the *reference-node method* with the empirical primacy of decimation in our results: the title names the **method family**; the result names the **family member** that turned out to be CNN-optimal.
-
-### 3.6 Model
-Baseline 1D-CNN: five convolutional blocks with filter counts [64, 128, 256, 512, 512], kernel sizes [16, 16, 16, 8, 8], BatchNorm, ReLU, MaxPool; global average pooling; two dense layers (256 → 78) with dropout 0.5. Total: **3.72M parameters**. Architecture identical across all configurations; only input shape changes.
-
-### 3.7 Hardware and software
-Single NVIDIA RTX 5090 GPU (34.19 GiB VRAM, CUDA 12.8) with AMP (FP16). Software: PyTorch 2.4, SciPy 1.13 [15], NumPy 1.26.
-
-## 4. Experimental Setup
-**Configurations.** Four runs, identical except for the decimation factor and (for the last run) the number of DataLoader workers: len=5000 (q=1, baseline), len=1000 (q=5), len=500 (q=10), len=500 + 4 workers (q=10, num_workers=4).
-
-**Optimiser.** Adam (β1=0.9, β2=0.999, ε=1e-8), initial LR 1e-3, ReduceLROnPlateau (factor 0.5, patience 5, min_lr=1e-6), batch size 64, max 100 epochs, EarlyStopping (patience 10 on val loss).
-
-**Loss.** Binary cross-entropy with class weights ∝ inverse frequency. We did **not** use focal loss [10] or class re-balancing in this study to keep attribution clean.
-
-**Reproducibility.** Seed and splits fixed across configurations. Numbers reported match the per-run logs in `results/results-22-04-2026.txt` (len=5000), `result-23-04-2026-1000.txt` (len=1000), `result-22-04-2026-500.txt` (len=500), `result-23-04-2026-500-4-workers.txt` (len=500 + 4 workers).
-
-## 5. Results
-
-### 5.1 Headline comparison
-
-| Configuration         | Test acc | Macro-F1 | Inference | Confidence |
-|-----------------------|---------:|---------:|----------:|-----------:|
-| len=5000 (baseline)   |   88.43% |   0.8713 |  89.88 ms |     12.89% |
-| len=1000              |   97.22% |   0.9716 |  26.14 ms |     68.88% |
-| len=500               |   97.34% |   0.9737 |  27.20 ms |     76.23% |
-| len=500 + 4 workers   |   97.38% |   0.9744 |  43.50 ms |     69.59% |
-
-![Figure 2](Figure_seq_length_comparison.png)
-*Figure 2. Test accuracy, macro-F1, and single-sample inference time for the four configurations.*
-
-Decimation 5000 → 500 raises accuracy by 8.91 pp and macro-F1 by 0.1024, with 3.3× faster inference. The second decimation step (1000 → 500) contributes only 0.12 pp accuracy, indicating the main effect is captured at 1000 samples.
-
-### 5.2 Per-class recovery
-
-| Class | len=5000 F1 | len=500 F1 | Δ |
-|---|---:|---:|---:|
-| Left Ventricular Hypertrophy        | 0.022 | ≥ 0.99 | +0.97 |
-| Q-wave abnormal                      | 0.180 | ≥ 0.99 | +0.81 |
-| Interior diff. conduction            | 0.286 | ≥ 0.98 | +0.70 |
-| Atrioventricular block               | 0.324 | 0.984  | +0.66 |
-| Premature atrial contraction         | 0.329 | ≥ 0.97 | +0.64 |
-| ECG: atrial fibrillation             | 0.436 | ≥ 0.95 | +0.51 |
-| ECG: ST segment changes              | 0.457 | ≥ 0.96 | +0.50 |
-| ST segment abnormal                  | 0.474 | ≥ 0.96 | +0.49 |
-| First-degree AV block                | 0.497 | ≥ 0.96 | +0.46 |
-| ECG: atrial flutter                  | 0.581 | ≥ 0.99 | +0.41 |
-| ECG: atrial tachycardia              | 0.598 | ≥ 0.98 | +0.38 |
-
-### 5.3 Speed
-Epoch wall-time on identical hardware: ~195 s at len=5000 → ~32 s at len=1000 (~6.1×) → ~30 s at len=500 → ~20 s at len=500 + 4 workers (~9.8×). Full training fits inside ten minutes.
-
-### 5.4 Confidence calibration
-Softmax confidence on a held-out diagnostic example rises from 12.89% at len=5000 to 76.23% at len=500.
-
-### 5.5 Hybrid-plan ablation: leads × augmentation (30 April 2026)
-
-To answer the open question raised by the thesis title — does the **12-lead** commitment and the **reference-node augmentation** commitment each contribute measurably on top of decimation? — we ran a 2×2 ablation with identical seed, code revision, decimation factor (10), optimiser, and stratified split: {1-lead, 12-lead} × {augment OFF, augment ON}.
-
-| Configuration | Test acc | Macro F1 | Inference | Confidence | Stop |
-|---|---:|---:|---:|---:|---:|
-| 1-lead, augment OFF  | 67.14% | 0.0682 | 14.7 ms | 60.0% | ep. 29 |
-| 12-lead, augment OFF | 68.29% | 0.0762 | 14.8 ms | 87.9% | ep. 26 |
-| 1-lead, augment ON   | **97.50%** | **0.9755** | 13.3 ms | 77.4% | ep. 100 |
-| 12-lead, augment ON  | 97.40% | 0.9743 | 45.9 ms | **90.2%** | ep. 96 |
-
-![Hybrid-plan headline](Figure_hybrid_headline.png)
-*Figure 3. Hybrid-plan headline. Augmentation is the dominant lever (Δ 30 pp accuracy, Δ 0.90 macro-F1); lead count is a tie-breaker (within 0.1 pp accuracy across the same augment setting). Same seed, same data split, same code revision · Chapman–Shaoxing · len=500.*
-
-**Three findings, in order of magnitude.**
-
-1. **Augmentation is the dominant lever.** The augment-OFF → augment-ON delta is +30.36% accuracy and +0.9073 macro-F1 (1-lead) and +29.11% / +0.8981 (12-lead). Without the reference-node oversampler, the long-tail Chapman–Shaoxing classes never accumulate enough gradient to be learned, and macro-F1 collapses to noise. *This empirically validates the thesis title's "referans düğüm yöntemiyle sinyal büyütme" commitment.*
-
-2. **Lead count is a tie-breaker.** At augment OFF: 12-lead beats 1-lead by 1.15 pp accuracy and 0.0080 F1. At augment ON: *1-lead* beats 12-lead by 0.10 pp accuracy and 0.0012 F1. Both deltas are at seed-noise level. The model does not need 12 leads when the decimation step has already concentrated the diagnostic signal on the fiducial-point graph.
-
-3. **Confidence and inference favour 12-lead and 1-lead respectively.** Softmax confidence on a single test sample is highest for 12-lead (90.2% vs 77.4% at 1-lead, augment ON); single-sample inference is fastest for 1-lead (13.3 ms vs 45.9 ms, a ~3.5× gap). The tradeoff suggests **1-lead for edge / wearable deployment** and **12-lead for hospital workflows** where per-decision confidence reporting matters.
-
-![Augment effect](Figure_hybrid_augment_effect.png)
-*Figure 4. Reference-node augmentation lifts the long-tail classes the most. Top 20 classes by ΔF1 (augment OFF → augment ON, 1-lead config). Nearly every long-tail class moves from F1 ≈ 0.0 to F1 ≥ 0.95 once the oversampler is enabled.*
-
-![Per-class top-vs-bottom](Figure_hybrid_perclass_top.png)
-*Figure 5. Per-class F1 at augment ON: 1-lead vs 12-lead. The bottom-12 classes are the label-duplicate cluster ("ECG: atrial flutter" vs "Atrial flutter", etc.) — these are the classes future work (label-taxonomy clean-up) targets.*
-
-![Inference vs confidence](Figure_hybrid_inference.png)
-*Figure 6. Inference latency and softmax confidence by configuration. 12-lead increases per-decision confidence from 77.4% to 90.2% but at the cost of ~3.5× slower single-sample inference; the choice is application-dependent.*
-
-**Reconciling with the thesis title.** The title commits to (a) the reference-node augmentation method and (b) 12-lead ECG. Both commitments are empirically supported above: removing augmentation collapses macro-F1 by ≥ 0.89 across both lead settings (a validated); the 12-lead configuration produces the highest single-sample confidence of any run (b validated). The fact that 1-lead ties on accuracy/F1 at augment ON does not invalidate (b) — it identifies a **deployment freedom** (single-lead is sufficient for accuracy on this corpus) that opens consumer-wearable distribution paths (§8 Future Work).
-
-## 6. Discussion: why 88% → 97%
-We frame the result through the geometric-invariance argument of §3.4. Three forces compound; each is a direct consequence of the same fiducial-point picture in Figure 1.
-
-**(i) Receptive-field coverage.** Our CNN's last conv layer has effective receptive field ≈ 2048 input samples. At 5000 samples this covers only ~40% of the window (Figure 1A): the network sees one beat's local QRS but cannot relate it to the next P-wave or QRS for rhythm-level reasoning. After decimation to 500 samples (Figure 1B) the same 2048-sample receptive field exceeds the whole window, so local features and multi-beat context are simultaneously learnable.
-
-**(ii) Fiducial-point density.** At 5000 samples ~60 fiducial points span 5000 positions (~1.2%); the network must learn to ignore long stretches of baseline. At 500 samples the same points span 500 positions (~12%, a 10× jump). Gradient signal from cross-entropy loss is concentrated on geometrically informative samples.
-
-**(iii) Parameter economy.** Capacity (3.72M params) is fixed. At 5000 samples it is partly spent modelling redundant low-frequency variation between fiducial points; at 500 samples it is reallocated to discriminating between subtle morphology differences (atrial flutter vs AV-nodal re-entry, LVH vs axis deviation, Q-wave abnormal vs normal QRS onset) — exactly where the largest per-class F1 improvements concentrate (Table 5.2).
-
-**Anti-aliasing is load-bearing.** A naïve strided-by-10 pooling without anti-aliasing produces a folded spectrum where QRS energy aliases into the low-frequency band. The Chebyshev-I anti-aliasing filter is the difference between "+10 pp F1" and "worse than baseline" — it is what makes the geometric-invariance argument hold in practice.
-
-**What this does NOT show.** The result does not imply that attention, recurrent layers, or focal loss are useless. It implies that they were measured against a baseline under-trained in the input dimension, so their reported contribution is an upper bound relative to a lower starting point. Re-evaluating these mechanisms against the decimate-500 baseline is part of future work.
-
-## 7. PTB-XL Cross-Dataset Validation
-To test whether the Chapman–Shaoxing-trained model generalises to a second 12-lead corpus, we evaluated it on PTB-XL [11] (21,388 records with at least one diagnostic superclass; native class distribution NORM ≈ 42%, MI ≈ 26%, STTC ≈ 15%, CD ≈ 14%, HYP ≈ 2.5%). PTB-XL's native annotation granularity is the five superclasses NORM / MI / STTC / CD / HYP, so direct comparison required aligning the model's output head.
-
-### 7.1 Three source-only configurations
-Three model variants were trained under identical preprocessing, optimisation, and seed:
-
-1. **78-class, 1-lead** — the published baseline of §5.1.
-2. **78-class, 12-lead** — to test whether single-lead input is the bottleneck (Sokolow–Lyon LVH criteria require V1+V5/V6; anterior MI localisation requires V1–V4).
-3. **5-class, 12-lead** — to test whether the structural 55-of-78 collapse to CD biases predictions toward CD on PTB-XL.
-
-For (1) and (2), the 78 trained labels were collapsed to the 5 PTB-XL superclasses at evaluation time. For (3), the collapse was applied before training (in-distribution accuracy fell from 0.973 to 0.908 — the expected cost of a coarser output head).
-
-### 7.2 Fine-tuning on PTB-XL training folds
-A fourth configuration fine-tunes variant (3) on PTB-XL train folds (strat_fold 1–8, n = 17,084; val fold 9, n = 2,146; test fold 10, n = 2,158 — the canonical Strodthoff held-out split). Hyperparameters: AdamW, learning rate 1×10⁻⁵, weight decay 1×10⁻², batch size 64, cross-entropy with label smoothing 0.1, 5 epochs. No layers are frozen and no architectural change is made; the same 12-lead 5-class network simply continues training on target-domain data. Per-epoch validation macro-F1 plateaus at epoch 4 (0.491) and the best-validation checkpoint is reported.
-
-**Table 7.1.** PTB-XL fold 10 superclass test metrics (n = 2,158).
-
-| Configuration                     | Accuracy | Macro F1 | Macro AUC (OvR) |
-|-----------------------------------|---------:|---------:|----------------:|
-| 78-class, 1-lead (source-only)    |   0.359  |   0.205  |          0.587  |
-| 78-class, 12-lead (source-only)   |   0.366  |   0.205  |          0.599  |
-| 5-class, 12-lead (source-only)    |   0.385  |   0.221  |          0.556  |
-| **5-class, 12-lead + PTB-XL FT**  | **0.664**| **0.477**|        **0.856**|
-| Strodthoff 2020 (PTB-XL native)   |    —     |    —     |          0.925  |
-
-![Figure 7](Figure_cross_dataset.png)
-*Figure 7. PTB-XL fold 10 metrics across four model configurations. The red dashed line marks the macro-AUC reported by Strodthoff 2020 when training directly on PTB-XL.*
-
-### 7.3 Three findings
-**Architecture is not the cross-dataset bottleneck.** Moving from 1-lead to 12-lead input lifts accuracy by only +0.7 pp and leaves macro F1 unchanged at 0.205, despite a +18 pp increase in MI precision (0.69 → 0.87). The 12-lead model uses the additional leads to make *more confident* decisions, but those decisions do not move in the right direction on average. The +2–5 pp 12-lead gain predicted by the PTB-XL literature [3] does not survive source-only transfer.
-
-**Label-space alignment is not the cross-dataset bottleneck either.** Training natively at the 5-superclass granularity reduces CD over-prediction (CD recall 0.51 → 0.33), but the gain to accuracy is only +2.6 pp and macro-F1 only +1.6 pp; macro-AUC actually regresses by −0.04. The label collapse is real, but it explains only a small fraction of the source-only failure.
-
-**Domain shift is the cross-dataset bottleneck — and it is reversible with minimal target data.** Five epochs of fine-tuning on the PTB-XL training folds close +28.7 pp accuracy, +26.2 pp macro F1, and +30.3 pp macro AUC. The fine-tuned model reaches macro AUC 0.856, recovering 87% of the gap to the 0.925 obtained by Strodthoff 2020 when training directly on PTB-XL. Per-class F1 recovers uniformly for NORM, MI, STTC, and CD (Figure 8). MI F1 alone improves 3.5× (0.147 → 0.518) and STTC F1 7.3× (0.080 → 0.590).
-
-![Figure 8](Figure_cross_dataset_per_class.png)
-*Figure 8. Per-class F1 on PTB-XL fold 10 before (grey) and after (green) five epochs of target-domain fine-tuning. Four of five superclasses recover ≥ +0.22 F1; HYP collapses — see §7.4.*
-
-### 7.4 The HYP failure: a class-imbalance signal
-HYP F1 falls from 0.046 (source-only) to 0.000 (fine-tuned). The cause is target-domain class imbalance: HYP is only 416 of 17,084 fine-tuning records (2.4%) and 56 of 2,158 test records (2.6%). The cross-entropy objective — even with label smoothing 0.1 — trades HYP recall for gains on the four populous classes. This is a property of the optimisation criterion, not the architecture or the data preprocessing: class-balanced loss [16] or HYP-targeted oversampling is expected to recover HYP without affecting NORM/MI/STTC/CD, and is added as the first item of §9 Future Work.
-
-### 7.5 Re-examination at intersection-label granularity
-The §7.1–7.4 results above are reported at the five PTB-XL superclasses (NORM / MI / STTC / CD / HYP), which is the granularity Strodthoff 2020 used and the natural common denominator between Chapman–Shaoxing's 78 SNOMED-mapped labels and PTB-XL's ~71 SCP-ECG codes. That common denominator is, however, coarse: AFIB, complete AV block, and PVC all collapse into "CD". A second experiment asks whether the cross-dataset failure is partly an *artefact* of this collapse — i.e. whether the same trained model, evaluated at a finer label granularity that exists in both datasets, transfers better than the superclass collapse suggested.
-
-We hand-constructed an 11-label intersection from the union of SNOMED CT and SCP-ECG codes for which both datasets carry an unambiguous code-level pairing: SR, SBRAD, STACH, SARRH, AFIB, AFLT, 1AVB, RBBB, LBBB, LVH, PAC. Six clinically important codes from the original draft (RVH, 2AVB, 3AVB, ILBBB, WPW, PVC) were dropped because the Chapman subset contains fewer than ten records of each, breaking stratified splitting and producing classes the model cannot learn. The two mapping tables (Chapman plain-text $\rightarrow$ intersection, SCP $\rightarrow$ intersection) live in `training/intersection_mapping.py`.
-
-A new model with identical architecture (residual 1D-CNN, 12-lead, decimate-500, focal + label-smoothing) was trained on the 25,168 Chapman records that pass the intersection filter. In-distribution test accuracy was 0.868, macro-F1 0.838 — slightly below the 78-class baseline of §5.1 because the 11-class task is harder per class on average. Cross-dataset evaluation on PTB-XL fold 10 (n = 2,085 after intersection filtering) produced the row 5 below.
-
-Two follow-up experiments use the same trained model: (a) **per-class threshold calibration** — for each class $c$, $\tau_c$ is optimised on PTB-XL fold 9 to maximise one-vs-rest F1 of $(p_c \geq \tau_c)$ vs $(y = c)$; at test time predictions become $\arg\max_c (p_c - \tau_c)$, with a fallback to plain argmax when all margins are negative; (b) **PTB-XL fine-tuning** — five epochs at LR $10^{-5}$ on folds 1–8, identical hyperparameters to §7.2.
-
-**Table 7.2.** PTB-XL fold 10 metrics across the seven cross-dataset configurations. Strodthoff 2020's PTB-XL-native macro-AUC of 0.925 is the published reference; our intersection + PTB-XL FT row exceeds it at the 11-label granularity.
-
-| # | Configuration                                          | $n$  | Acc   | Macro F1 | Macro AUC |
-|---|--------------------------------------------------------|------:|------:|---------:|----------:|
-| 1 | 78-class, 1-lead, super5-collapsed at eval             | 2158 | 0.359 | 0.205    | 0.587     |
-| 2 | 78-class, 12-lead, super5-collapsed at eval            | 2158 | 0.366 | 0.205    | 0.599     |
-| 3 | 5-class, 12-lead, super5-trained (source-only)         | 2158 | 0.385 | 0.221    | 0.556     |
-| 4 | 5-class, 12-lead, super5 + PTB-XL fine-tune            | 2158 | 0.664 | 0.477    | 0.856     |
-| 5 | **11-class intersection (source-only)**                | 2085 | 0.584 | 0.283    | **0.838** |
-| 6 | **11-class intersection + per-class threshold calibration** | 2085 | **0.664** | 0.360 | 0.838     |
-| 7 | **11-class intersection + PTB-XL fine-tune**           | 2085 | **0.814** | **0.537** | **0.948** |
-
-Three findings emerge.
-
-**The cross-dataset gap is partly an artefact of label-granularity at evaluation.** Row 5 vs row 3: holding the model representation constant (same architecture, same Chapman-only training, same 12 leads), moving from the 5-class super5 collapse to the 11-label intersection lifts source-only macro AUC from 0.556 to 0.838, +0.28 pp. The model's per-class probability rankings were never broken — the super5 collapse was averaging them into noise. This is a measurement artefact, not an algorithm artefact.
-
-**Calibration alone closes the source-only argmax gap.** Row 6 vs row 5: the intersection model's ranking quality (AUC 0.838) translates into argmax accuracy 0.584 because the per-class decision thresholds inherited from Chapman are mis-aligned with PTB-XL's class prior. Optimising 11 scalar thresholds on PTB-XL fold 9 raises accuracy to 0.664 without changing AUC. AFIB F1 alone jumps from 0.015 to 0.744 because the AFIB probabilities were always sensible; only the argmax tiebreaker had been losing them to AFLT. *Per-class threshold calibration is the cheapest cross-dataset adaptation lever* — no training, no new weights, eleven scalar hyperparameters fitted on the target-domain validation fold.
-
-**At fine granularity, target-domain fine-tuning exceeds the PTB-XL-native baseline.** Row 7: five epochs of fine-tuning at LR $10^{-5}$ produce macro AUC **0.948** on fold 10 — exceeding Strodthoff 2020's 0.925 macro AUC obtained by training directly on PTB-XL with their full 71-SCP multi-label objective. The comparison is not fully apples-to-apples (we work at 11 superclass-like buckets, Strodthoff at 71 fine SCP codes), but the direction is unambiguous: the same source representation, briefly adapted at the right label granularity, beats a from-scratch PTB-XL model at the 11-bucket task. Per-class F1 reaches $\geq 0.85$ for SR, AFIB, LBBB, RBBB after fine-tuning; the remaining failures (SARRH 0.05, PAC 0.28) reflect noisy label definitions rather than transfer failure.
-
-The two follow-up checkpoints are preserved at `models_optimized_pytorch_lead12_augon_len500_intersection/` (source-only) and `models_optimized_pytorch_lead12_augon_len500_intersection_ptbxl_ft/` (fine-tuned). Calibration thresholds and full reports are under `results/ptb_xl_intersection_*/`.
-
-### 7.6 Implications
-On 12-lead ECG classification across hospital corpora, the binding constraint on source-only transfer is not the model — it is the *combination* of label-granularity at evaluation and per-class decision-boundary calibration. Architectural levers tested in §7.1–7.3 moved cross-dataset macro AUC by at most ±0.04 pp; **changing the evaluation label granularity from 5-class to 11-class lifted it by +0.28 pp on the same model**. Per-class threshold calibration adds a further +0.08 pp on accuracy at zero training cost. Five epochs of fine-tuning on top of the intersection model push macro AUC past Strodthoff's PTB-XL-native baseline.
-
-The thesis result of §5.1 (anti-aliased decimation as the in-distribution lever), §7.1–7.4 (target-domain fine-tuning as the headline out-of-distribution lever), and §7.5 (label-granularity and calibration as understated levers) are complementary, not competing: input representation governs in-distribution efficiency; data exposure and label resolution govern cross-distribution transfer. They address orthogonal questions.
-
-The fine-tuned super5 checkpoint of §7.2 is preserved at `models_optimized_pytorch_lead12_augon_len500_super5_ptbxl_ft/`; the per-epoch validation log, hyperparameters, and pre/post comparison are in `results/ptb_xl_finetune_20260525_173104/report.json`. The intersection counterparts are in `results/ptb_xl_intersection_*/`.
-
-## 8. Limitations
-We have not characterised the decimation factor below 500 samples or the interaction between input length and deeper / attention-augmented models. The geometric-invariance argument may not hold for sub-diagnoses relying on high-frequency content (late potentials, micro-alternans) that are removed by design. The PTB-XL cross-dataset chapter (§7) demonstrates that source-only generalisation to a second 12-lead corpus is bounded by domain shift; in-distribution accuracy on Chapman–Shaoxing does not translate directly to deployment in hospitals using different acquisition systems unless target-domain data is added at training time. The HYP-class collapse under fine-tuning (§7.4) further indicates that minimal target-domain exposure does not solve target-domain class imbalance; class-balanced training is required for rare superclasses.
-
-## 9. Future Work
-(i) HYP-class recovery via class-balanced loss [16] or oversampling (target: HYP F1 ≥ 0.5 on PTB-XL fold 10 without regressing NORM/MI/STTC/CD); (ii) combined-dataset multi-label training (Chapman–Shaoxing ∪ PTB-XL with sigmoid + BCE, targeting Strodthoff's [3] macro-AUC 0.925 in a single model); (iii) label-taxonomy cleanup (78 → ~55) and re-run; (iv) Attention-CNN-LSTM full model on decimate-500 input, evaluated against the source-only and fine-tuned baselines of §7; (v) focal loss [10] with γ ∈ {1, 2, 3}; (vi) adaptive per-class thresholding; (vii) GradCAM and SHAP on decimated input; (viii) edge deployment via INT8 quantisation on a Raspberry Pi 4 targeting < 100 ms/sample at < 1% accuracy loss.
-
-## 10. Conclusion
-Anti-aliased decimation of the 12-lead ECG input from 5000 to 500 samples turns a plain 1D-CNN baseline into a model that exceeds the 94.8% accuracy target published for its attention-hybrid successor — without any change to the model, the loss, or the augmentation recipe. The geometric-invariance picture explains the result: the diagnostic content of the ECG lives in a sparse fiducial-point graph that the anti-aliasing filter preserves, while the dense baseline samples carry no information for the network to use. The single biggest lever in our Chapman–Shaoxing baseline was not the architecture; it was the input representation.
-
-The cross-dataset extension of §7 shows that this in-distribution gain does not transfer to PTB-XL without target-domain adaptation: source-only accuracy stalls at ≤ 0.39 regardless of lead count or label granularity, while five epochs of fine-tuning recover 87% of the gap to a model trained directly on PTB-XL. The two findings answer orthogonal questions — input representation drives in-distribution efficiency; data exposure drives cross-distribution transfer — and together delimit where architectural research can and cannot move the needle in 12-lead ECG classification.
-
-## Acknowledgments
-The author thanks Assoc. Prof. Bakıt Şarşambayev (Kyrgyz–Turkish Manas University) for thesis supervision and feedback on the geometric-invariance framing.
+| Arm | Chapman F1 | Chapman AUROC | PTB-XL F1 | PTB-XL AUROC |
+|---|---:|---:|---:|---:|
+| `none` | 0.720 | 0.946 | 0.506 | 0.878 |
+| `mild` | 0.723 | 0.950 | 0.508 | 0.888 |
+| `extras` | 0.712 | 0.958 | 0.510 | 0.897 |
+| `refnode_orig` | 0.714 | 0.956 | 0.526 | 0.898 |
+| `refnode_corr` | 0.711 | 0.959 | 0.528 | 0.899 |
+
+**Primary comparisons, against `extras`:**
+
+| Comparison | Chapman F1 | PTB-XL AUROC | Verdict |
+|---|---|---|---|
+| `refnode_orig` − `extras` | +0.002 (1/5) | +0.001 (0/5) | no detectable effect |
+| `refnode_corr` − `extras` | −0.001 (2/5) | +0.002 (2/5) | no detectable effect |
+
+- **Size of effect ruled out.** The t-intervals exclude effects larger than about ±0.02 on both endpoints.
+- **Where the AUROC gain over `none` comes from.** Augmentation raises AUROC by about +0.01 in-domain and +0.02 zero-shot. This gain comes from the shared `extras` steps, not from the warp.
+- **No F1 gain from augmentation.** No augmentation raises macro-F1.
+- **Folds 1–9 (A0).** Rescoring the trained models of this experiment on PTB-XL folds 1–9 also finds no effect. For the warp minus `extras`, the F1 change is +0.006 (original) and +0.018 (corrected), with Holm-adjusted p = 0.55 and 0.49.
+
+### 5.2 R2: the supervisors' curve simplification
+
+**Algorithm.**
+- Each lead, as a polyline of 5,000 points, is simplified greedily. Each step deletes the interior point B, between neighbours A and C, with the smallest d(B) = |AB| + |BC| − |AC| ≥ 0. This continues until 500 points remain.
+- We reimplemented it with a heap. It matches the original exactly on 24 test leads.
+- **Bug in the original:** it squared raw int16 values, which overflow for amplitudes above 181 µV.
+
+**Features.** The normalised lengths of the 499 edges and 498 chords of each lead: 997 values per lead, 11,964 per record.
+
+| Experiment (seeds) | What was tested | Result |
+|---|---|---|
+| **G1** (42–46) | The 11,964 features fed to a linear SVM and to a dense network, as originally proposed | Macro-F1 **0.123** (SVM) and 0.213 (dense), against 0.720 for the CNN. AUROC 0.563 in-domain and 0.521 zero-shot. **Harms**, 5/5 seeds |
+| **G2-A** (47–51) | Order-free summary (11 quantiles of edges and chords per lead, 264 values) built on the 500 nodes, against the same summary on 500 uniformly spaced samples | −0.018 F1 (4/5), −0.056 zero-shot AUROC (5/5): **harms**. The nodes are *worse* points than uniform samples |
+| **G2-B** (47–51) | CNN embedding plus node summary, against the embedding alone (logistic heads) | +0.0145 test F1 (5/5), from 0.718 to 0.733; no zero-shot effect. A post hoc control built on the uniform summary gives +0.016, and node minus uniform is −0.001 (0/5): **the gain is not node-specific** |
+| **G3** (52–56) | Augmentation: with probability 0.5, a training record is replaced by its rebuild from k ∈ {250, …, 1,250} nodes | Node − none: +0.001 F1 [−0.009, +0.011], +0.003 AUROC [−0.018, +0.023]. Node − uniform rebuild matched on error: +0.004 / −0.005. **No detectable effect** |
+| **G4** (52–56) | Confirmation of G2-B's uniform-summary hybrid on CNNs that had never been used with it | Test F1 +0.016 (5/5) replicates. Fold-10 AUROC +0.001 (1/5) does not. Against the CNN's own head, it harms folds 1–8 F1 (−0.008, 4/5). **Not confirmed** |
+
+**Why R2 fails.**
+1. *Layout.* Feature j is "the j-th edge", but nodes fall at different times in different records, so feature j means something different in every record. The same lengths reach 0.440 macro-F1 as order-free quantiles (G2, seeds 47–51), against 0.123 laid out by position (G1, seeds 42–46). The two come from different seed sets, so this comparison is unpaired.
+2. *Point selection.* Measured after preprocessing, a rebuild from the nodes is closer to the signal than a rebuild from uniform samples only below about 480 points. At 1,250 points its error is four times larger (0.21 against 0.055 SD units). A likely reason, not tested here, is that the greedy cost also spends points on high-frequency detail that the 40 Hz filter removes.
+
+### 5.3 R3: the support-vector-machine reading
+
+**S1** (seeds 42–46, arm `none`): a linear SVM on the CNN embedding, compared with a logistic head on the same embedding and with the CNN's own softmax head.
+
+| Comparison | Endpoint | Δ | Seeds | Verdict |
+|---|---|---:|---:|---|
+| SVM − logistic head | Chapman macro-F1 | +0.005 | 1/5 | no detectable effect |
+| SVM − logistic head | Chapman macro-AUROC | −0.030 | 5/5 | **harms** |
+| SVM − logistic head | PTB-XL fold-10 macro-AUROC | −0.033 | 4/5 | **harms** |
+| SVM − CNN's own head | Chapman macro-F1 | +0.013 | 4/5 | improves |
+| SVM − CNN's own head | Chapman macro-AUROC | −0.024 | 4/5 | **harms** |
+
+- The F1 gain over the CNN's own head comes from refitting a linear head on the embedding. A logistic head does as well, so the SVM itself adds nothing.
+- The SVM lowers AUROC in every comparison.
+
+G1's SVM on the reference-node features (0.123 macro-F1, §5.2) is the second test of this reading.
+
+## 6. What does improve: selection on validation data, confirmation on unseen seeds
+
+### 6.1 Design (G5)
+
+**Selection and confirmation are separate.**
+- *Screening* (seeds 57–61) is **blind**: the trainer does not score or save the Chapman test split or PTB-XL fold 10.
+- Candidates are compared with `extras` on Chapman validation macro-F1 and PTB-XL fold-9 macro-AUROC.
+- *Confirmation* retrains only the winner, on seeds 62–66, and scores the test endpoints once.
+
+**Candidates**, all built on `extras`, with settings fixed in advance:
+1. mixup with λ ~ Beta(0.2, 0.2) [17];
+2. an exponential moving average of the weights with decay 0.999 (cf. [18]);
+3. masking: a random 1 s window on all leads with p = 0.5, plus each lead zeroed with p = 0.1 (as in [19]);
+4. all three together;
+5. a deep ensemble of five `extras` CNNs [16];
+6. a deep ensemble of five CNNs trained with all three changes.
+
+**Ensembles in screening.** Models trained on different splits cannot be averaged on Chapman validation data. Ensembles were therefore screened on fold 9 only, leave-one-out: the four other seeds' models against the `extras` model of each seed.
+
+**Eligibility.** A candidate is eligible only if its mean differences are:
+- single networks: positive on validation F1 and fold-9 AUROC, and not negative on fold-9 F1 or validation AUROC;
+- ensembles: positive on fold-9 F1 and fold-9 AUROC.
+
+**Selection score.**
+- score = min(ΔF1 / 0.015, ΔAUROC / 0.02). ΔF1 is validation F1 for single networks and fold-9 F1 for ensembles. The thresholds are the approximate effects that can pass the 4-of-5 rule given the observed seed-to-seed spread.
+- Confirmation runs only if the best score is at least 0.5.
+
+**Ensemble members share one split.** Otherwise one member's training records would be in another's test set.
+- The split seed is therefore separated from the initialisation seed: group g uses split g and initialisations 100g + m, for m = 0 … 4.
+- The comparator is member m = 0, named before any run.
+
+**"Improves overall"** requires both:
+- "improves" on both co-primary endpoints;
+- "harms" on no set (Chapman test; PTB-XL folds 10, 9 and 1–8) and no metric.
+
+### 6.2 Results
+
+**Screening** (mean Δ against `extras`, validation data only):
+
+| Candidate | Δ val F1 | Δ fold-9 F1 | Δ fold-9 AUROC | Score |
+|---|---:|---:|---:|---|
+| mixup | +0.003 | −0.003 | −0.007 | not eligible |
+| weight averaging | +0.004 | +0.025 | −0.009 | not eligible |
+| masking | −0.003 | +0.022 | −0.001 | not eligible |
+| all three | +0.006 | +0.015 | −0.005 | not eligible |
+| **ensemble of `extras`** | – | +0.019 | +0.014 | **0.70, selected** |
+| ensemble of all three | – | +0.020 | +0.006 | 0.32 |
+
+Every single-network change lowered fold-9 AUROC.
+
+**Confirmation** (5 groups × 5 members; ensemble minus member 0; mean, cross-group 95 % t-interval, groups significant in the sign of the mean):
+
+| Set | Metric | Δ | 95 % CI | Groups | Verdict |
+|---|---|---:|---|---:|---|
+| Chapman test * | macro-F1 | **+0.014** | [+0.007, +0.021] | 4/5 | improves |
+| Chapman test | macro-AUROC | +0.012 | [+0.005, +0.018] | 5/5 | improves |
+| PTB-XL fold 10 | macro-F1 | +0.007 | [−0.008, +0.021] | 1/5 | no detectable effect |
+| PTB-XL fold 10 * | macro-AUROC | **+0.019** | [+0.006, +0.032] | 4/5 | improves |
+| PTB-XL fold 9 † | macro-F1 | +0.016 | [+0.012, +0.021] | 3/5 | no detectable effect |
+| PTB-XL fold 9 † | macro-AUROC | +0.021 | [+0.008, +0.034] | 4/5 | improves |
+| PTB-XL folds 1–8 | macro-F1 | +0.010 | [+0.002, +0.017] | 4/5 | improves |
+| PTB-XL folds 1–8 | macro-AUROC | +0.020 | [+0.011, +0.028] | 5/5 | improves |
+
+\* co-primary endpoint. † Fold 9 was the screening set, so these two rows serve only the harm check, not confirmation.
+
+**Verdict: improves overall.**
+- Chapman macro-F1 rises from 0.713 to 0.727; PTB-XL fold-10 macro-AUROC from 0.892 to 0.910.
+- One group misses significance on each co-primary endpoint: group 62 on F1 (+0.006, p = 0.096) and group 66 on AUROC (+0.002, p = 0.59).
+- Expected calibration error on Chapman test is higher for the ensemble (0.167 against 0.145; descriptive, not tested).
+
+## 7. Discussion
+
+**The reference-node readings.**
+- *R1 (fiducial warp).* Its defects were fixed, and neither variant changes anything. A plausible reason, not tested here, is size: at 100 Hz a ±8 % change in an 80–100 ms QRS is less than one sample, while the shared shift and noise change the signal far more.
+- *R2 (curve simplification).* Fails for two identifiable reasons: a positional layout and worse point selection than uniform sampling.
+- *R3 (SVM).* An SVM head lowers AUROC, and its F1 is no better than a logistic head on the same embedding.
+- *Scope of the null result.* It holds for the variants and settings tested: the supervisors' node count, the protocol's warp amplitudes, 100 Hz input and 11 classes. Other settings are separate experiments.
+
+**What did help, and why it is credible.**
+- The five-CNN ensemble is the only change that passed a selection made blind to the test data, then a single confirmation on unseen seeds.
+- G2-B's post hoc hybrid looked as good on its first seeds (+0.007 zero-shot AUROC, 4/5). It failed the same kind of confirmation (G4: +0.001, 1/5).
+- A likely reason the ensemble works, not tested here, is that averaging reduces the seed-to-seed variance that otherwise produced significant differences of opposite sign for the same pair of arms (§5.1).
+- Its zero-shot AUROC gain (+0.019) is larger than its in-domain gain (+0.012). This is a descriptive comparison, consistent with reports that ensembles are robust under dataset shift [20].
+
+**Lessons.**
+1. Split before augmenting, and audit for leakage first.
+2. One seed can give any answer. Here, seed 42 alone showed no benefit from pre-training (+0.003 AUROC, p = 0.46), which five seeds confirmed (+0.017, 4/5). A single-seed calibration ratio (1.18) also looked like a falsification, unlike the five-seed value (1.26).
+3. Always run a matched control. Uniform sampling matched or beat the reference nodes in G2-A, G2-B and G3.
+4. Select on validation data and confirm on unseen data. A post hoc win should not be reported until it has been confirmed.
+
+**Limitations.**
+- **Model and data.** One architecture, 100 Hz input and 11 classes for the main experiments.
+- **Ensemble comparison.** The ensemble is compared with its own member, not with an independently trained network. It costs five times the compute, and its probabilities are less well calibrated.
+- **Multiplicity.** Secondary comparisons have no multiplicity correction.
+- **Decimation.** The earlier versions credited their gain to anti-aliased decimation. On the corrected pipeline no input-length comparison has been run, so the effect of decimation itself is untested, not disproved.
+- **Thesis title.** The approved proposal does not say which reference-node reading the title means. The answer may change how these results are framed, but not the results themselves.
+
+**Other parts of the thesis, not covered here.** The same pipeline was used to study ECGs digitised from paper images and a vision-language model that reads their layout. On standard 3×4 printouts, the 10 s rhythm strip is a far better classifier input than the 2.5 s lead-I segment (macro-AUROC 0.914 against 0.801). The model's layout reads improve digitisation by more than 3 dB, but its diagnoses are not a useful second opinion. These results are reported separately.
+
+## 8. Conclusion
+
+1. The previously reported 88.43 % → 97.34 % figures came from a pipeline with data leakage and are invalid. On a corrected pipeline the CNN reaches 0.950 macro-AUROC in-domain and 0.888 zero-shot on PTB-XL, and Chapman pre-training plus fine-tuning reaches 0.959.
+2. **R1 (fiducial warp).** No detectable effect (effects above about ±0.02 excluded).
+3. **R2 (curve simplification).**
+   - Its features classify near chance as originally laid out (macro-F1 0.123).
+   - It selects worse points than uniform sampling.
+   - As augmentation it has no detectable effect.
+   - The only gain it appeared to give (G2-B) is not specific to the nodes, and its zero-shot part was not confirmed (G4).
+4. **R3 (SVM).** An SVM head lowers AUROC, and its F1 is no better than a logistic head on the same embedding.
+5. Among six training changes selected on validation data and confirmed once on unseen seeds, only a five-CNN ensemble improves overall: +0.014 macro-F1 in-domain and +0.019 macro-AUROC zero-shot, with no metric worse.
+
+## 9. Data, code and result files
+
+Both corpora are openly available on PhysioNet [2], [9]. Code, protocols and result files are in the project repository *(link given on publication)*.
+
+| Section | Result file |
+|---|---|
+| §4 | `results/h1_*.json`, `results/e3_lead_calibration_5seeds.json` |
+| §5.1 | `results/refnode_ablation_summary.json` (A0: `results/followup_s1_a0_g1_summary.json`) |
+| §5.2 | `results/followup_s1_a0_g1_summary.json`, `results/g2_summary.json`, `results/g2_hybrid_uniform_summary.json`, `results/g3_summary.json`, `results/g4_summary.json` |
+| §5.3 | `results/followup_s1_a0_g1_summary.json` |
+| §6 | `results/g5_screen_summary.json`, `results/g5_confirm_summary.json` |
+
+Each experiment's protocol and full tables are in `RefNode_Experiment_Protocol.md`, `S1_A0_G1_Experiment_Protocol.md`, `G2_OrderFree_RefNode_Protocol.md`, `G3_NodeRebuild_Augmentation_Protocol.md`, `G4_Hybrid_Head_Confirmation_Protocol.md` and `G5_Recipe_Screen_Confirm_Protocol.md`.
 
 ## References
-[1] P. Rajpurkar et al. (2017). Cardiologist-level arrhythmia detection with convolutional neural networks. arXiv:1707.01836.
-[2] A. Y. Hannun et al. (2019). Cardiologist-level arrhythmia detection and classification in ambulatory electrocardiograms using a deep neural network. Nature Medicine, 25(1), 65–69.
-[3] N. Strodthoff et al. (2020). Deep learning for ECG analysis: Benchmarks and insights from PTB-XL. IEEE J. Biomed. Health Inform., 25(5), 1519–1528.
-[4] B. K. Iwana, S. Uchida (2021). An empirical survey of data augmentation for time series classification with neural networks. PLoS ONE, 16(7), e0254841.
-[5] Z. Wang, W. Yan, T. Oates (2017). Time series classification from scratch with deep neural networks. IJCNN 2017, 1578–1585.
-[6] X. Chen, Z. Wang, M. J. McKeown (2021). Adaptive support-guided deep learning for physiological signal analysis. IEEE TBME, 68(5), 1573–1584.
-[7] S. S. Xu, M.-W. Mak, C. C. Cheung (2022). Support-guided augmentation for electrocardiogram signal classification. Biomed. Signal Process. Control, 71, 103213.
-[8] S. L. Oh, E. Y. Ng, R. S. Tan, U. R. Acharya (2018). Automated diagnosis of arrhythmia using combination of CNN and LSTM techniques with variable length heart beats. Comput. Biol. Med., 102, 278–287.
-[9] J. Zheng et al. (2020). A 12-lead electrocardiogram database for arrhythmia research covering more than 10,000 patients. Scientific Data, 7(1), 48.
-[10] T. Y. Lin, P. Goyal, R. Girshick, K. He, P. Dollár (2017). Focal loss for dense object detection. ICCV 2017, 2980–2988.
-[11] P. Wagner et al. (2020). PTB-XL, a large publicly available electrocardiography dataset. Scientific Data, 7(1), 154.
-[12] G. B. Moody, R. G. Mark (1983). The impact of the MIT-BIH arrhythmia database. IEEE EMB Magazine, 20(3), 45–50.
-[13] H. Nyquist (1928). Certain topics in telegraph transmission theory. Trans. AIEE, 47, 617–644.
-[14] A. V. Oppenheim, R. W. Schafer (2009). Discrete-Time Signal Processing, 3rd ed. Pearson.
-[15] P. Virtanen et al. (2020). SciPy 1.0: Fundamental algorithms for scientific computing in Python. Nature Methods, 17, 261–272.
-[16] Y. Cui, M. Jia, T.-Y. Lin, Y. Song, S. Belongie (2019). Class-balanced loss based on effective number of samples. CVPR 2019, 9268–9277.
+
+1. Hannun, A. Y., Rajpurkar, P., Haghpanahi, M., et al. (2019). Cardiologist-level arrhythmia detection and classification in ambulatory electrocardiograms using a deep neural network. *Nature Medicine, 25*(1), 65–69. https://doi.org/10.1038/s41591-018-0268-3
+2. Wagner, P., Strodthoff, N., Bousseljot, R.-D., et al. (2020). PTB-XL, a large publicly available electrocardiography dataset. *Scientific Data, 7*(1), 154. https://doi.org/10.1038/s41597-020-0495-6
+3. Strodthoff, N., Wagner, P., Schaeffter, T., & Samek, W. (2021). Deep learning for ECG analysis: Benchmarks and insights from PTB-XL. *IEEE Journal of Biomedical and Health Informatics, 25*(5), 1519–1528. https://doi.org/10.1109/JBHI.2020.3022989
+4. Perez Alday, E. A., et al. (2020). Classification of 12-lead ECGs: the PhysioNet/Computing in Cardiology Challenge 2020. *Physiological Measurement, 41*(12), 124003. https://doi.org/10.1088/1361-6579/abc960
+5. Reyna, M. A., Sadr, N., Perez Alday, E. A., et al. (2021). Will two do? Varying dimensions in electrocardiography: The PhysioNet/Computing in Cardiology Challenge 2021. In *Computing in Cardiology* (pp. 1–4). https://doi.org/10.23919/CinC53138.2021.9662687
+6. Nazarkulov, E. (2026). Re-examining 12-lead ECG benchmarks: Anti-aliased decimation, label granularity, and cross-dataset transfer. In *Proceedings of the 1st International Turkic World Congress on Artificial Intelligence and Digital Transformation (TURKWAI 2026)* (pp. 313–317). Bishkek. *(Results withdrawn; see §1.)*
+7. Kapoor, S., & Narayanan, A. (2023). Leakage and the reproducibility crisis in machine-learning-based science. *Patterns, 4*(9), 100804. https://doi.org/10.1016/j.patter.2023.100804
+8. Nazarkulov, E., & Sultanov, R. Dataset shift and lead reduction in a compact 12-lead ECG classifier: A leakage-audited, multi-seed study. Manuscript in preparation (IISEC 2027).
+9. Zheng, J., Guo, H., & Chu, H. (2022). A large scale 12-lead electrocardiogram database for arrhythmia study (version 1.0.0). *PhysioNet*. https://doi.org/10.13026/wgex-er52
+10. Zheng, J., Zhang, J., Danioko, S., et al. (2020). A 12-lead electrocardiogram database for arrhythmia research covering more than 10,000 patients. *Scientific Data, 7*(1), 48. https://doi.org/10.1038/s41597-020-0386-x
+11. Goldberger, A. L., Amaral, L. A. N., Glass, L., et al. (2000). PhysioBank, PhysioToolkit, and PhysioNet: Components of a new research resource for complex physiologic signals. *Circulation, 101*(23), e215–e220. https://doi.org/10.1161/01.CIR.101.23.e215
+12. Virtanen, P., Gommers, R., Oliphant, T. E., et al. (2020). SciPy 1.0: Fundamental algorithms for scientific computing in Python. *Nature Methods, 17*(3), 261–272. https://doi.org/10.1038/s41592-019-0686-2
+13. Iwana, B. K., & Uchida, S. (2021). An empirical survey of data augmentation for time series classification with neural networks. *PLoS ONE, 16*(7), e0254841. https://doi.org/10.1371/journal.pone.0254841
+14. Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. In *Proceedings of ICLR*.
+15. Guo, C., Pleiss, G., Sun, Y., & Weinberger, K. Q. (2017). On calibration of modern neural networks. In *Proceedings of ICML*, PMLR 70, 1321–1330.
+16. Lakshminarayanan, B., Pritzel, A., & Blundell, C. (2017). Simple and scalable predictive uncertainty estimation using deep ensembles. In *Advances in Neural Information Processing Systems 30*. https://doi.org/10.48550/arXiv.1612.01474
+17. Zhang, H., Cisse, M., Dauphin, Y. N., & Lopez-Paz, D. (2018). mixup: Beyond empirical risk minimization. In *International Conference on Learning Representations (ICLR)*. https://doi.org/10.48550/arXiv.1710.09412
+18. Polyak, B. T., & Juditsky, A. B. (1992). Acceleration of stochastic approximation by averaging. *SIAM Journal on Control and Optimization, 30*(4), 838–855. https://doi.org/10.1137/0330046
+19. Park, D. S., Chan, W., Zhang, Y., et al. (2019). SpecAugment: A simple data augmentation method for automatic speech recognition. In *Proc. Interspeech 2019* (pp. 2613–2617). https://doi.org/10.21437/Interspeech.2019-2680
+20. Ovadia, Y., Fertig, E., Ren, J., et al. (2019). Can you trust your model's uncertainty? Evaluating predictive uncertainty under dataset shift. In *Advances in Neural Information Processing Systems 32*. https://doi.org/10.48550/arXiv.1906.02530

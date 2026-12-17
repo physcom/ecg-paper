@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The supervisors' reference-node method, tested</title>
+<style>
+  /* 3Blue1Brown look with a news-desk layer on top: near-black stage, Manim colours, serif-italic
+     maths, a step rail, lower-third titles and a source line. Always dark. */
+  :root{
+    --bg:#0B0D12; --bg-2:#12151D; --ink:#ECEFF4; --muted:#8B93A7; --faint:rgba(255,255,255,.08);
+    --blue:#58C4DD; --yellow:#F4D345; --green:#83C167; --red:#FC6255; --teal:#5CD0B3; --purple:#9A72AC; --gold:#E1A158;
+    --sans:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    --mono:"Cascadia Code","JetBrains Mono","SF Mono",ui-monospace,Consolas,monospace;
+    --math:"Cambria Math","STIX Two Math","Latin Modern Math","Cambria","Times New Roman",serif;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+  .player{position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+  .screen{position:relative;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);min-height:0;padding:10px;
+    background:radial-gradient(90% 70% at 50% 40%,var(--bg-2),var(--bg) 70%)}
+  .scene{width:min(100%,calc((100vh - 130px) * 16 / 9));aspect-ratio:16/9;height:auto;display:block}
+
+  /* scene marks — base state is the state BEFORE the element's first animation */
+  .scene text{font-family:var(--sans)}
+  .scene text:not([fill]){fill:var(--ink)}                          /* a fill="" attribute must win */
+  .m{font-family:var(--math) !important;font-style:italic}          /* maths: <text class="m"> */
+  .m .up{font-style:normal}                                         /* upright digits/operators */
+  .cap-title{font-size:54px;font-weight:700;letter-spacing:-.5px}
+  .h{opacity:0}                                                     /* hidden until show() */
+  .draw{fill:none;stroke-dasharray:1;stroke-dashoffset:1}           /* needs pathLength="1" */
+  .axis{stroke:var(--muted);stroke-width:2}
+  .grid line{stroke:var(--faint);stroke-width:1}
+  .c-blue{fill:var(--blue)} .c-yellow{fill:var(--yellow)} .c-green{fill:var(--green)} .c-red{fill:var(--red)} .c-teal{fill:var(--teal)}
+  .s-blue{stroke:var(--blue)} .s-yellow{stroke:var(--yellow)} .s-green{stroke:var(--green)} .s-red{stroke:var(--red)}
+  .packet{filter:drop-shadow(0 0 5px currentColor)}
+
+  /* captions: one line under the picture, like subtitles; each new line slides up */
+  .caption{position:absolute;left:50%;bottom:clamp(12px,3.5vh,34px);transform:translateX(-50%);width:min(92%,980px);text-align:center;
+    font-size:clamp(14px,1.9vw,21px);line-height:1.45;color:var(--ink);text-shadow:0 2px 12px #000;pointer-events:none}
+  .caption.cap-in{animation:capIn .5s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes capIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+  .nocc .caption{display:none}
+
+  /* news-desk layer: step rail (top left), lower third (under it), source line (bottom left) */
+  .rail{position:absolute;left:clamp(10px,2.4vw,34px);top:clamp(10px,2.2vh,22px);display:flex;align-items:center;gap:12px;
+    font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);opacity:0;transition:opacity .35s;pointer-events:none}
+  .rail.on{opacity:1}
+  .rail .bar{display:block;width:clamp(70px,9vw,130px);height:3px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden}
+  .rail .bar::after{content:"";display:block;height:100%;background:var(--blue);transform-origin:left;transform:scaleX(var(--p,0));
+    transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+  .lt{position:absolute;left:clamp(10px,2.4vw,34px);top:clamp(40px,7.5vh,74px);max-width:min(46%,520px);padding:10px 14px 10px 16px;
+    border-left:4px solid var(--yellow);background:rgba(7,9,13,.74);opacity:0;transform:translateX(-16px);
+    transition:opacity .4s ease,transform .5s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+  .lt.on{opacity:1;transform:none}
+  .lt-k{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--yellow)}
+  .lt-t{font:700 clamp(15px,1.8vw,22px)/1.25 var(--sans);margin-top:3px}
+  .lt-s{font:400 clamp(12px,1.3vw,15px)/1.4 var(--sans);color:var(--muted);margin-top:3px}
+  .src{position:absolute;left:clamp(10px,2.4vw,34px);bottom:clamp(8px,1.6vh,14px);font:500 11px var(--mono);color:var(--muted);
+    opacity:0;transition:opacity .35s;pointer-events:none;max-width:40%}
+  .src.on{opacity:.9}
+
+  .bigplay{position:absolute;inset:0;margin:auto;width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.4);
+    background:rgba(11,13,18,.55);color:var(--ink);cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(6px);
+    transition:transform .2s,opacity .3s}
+  .bigplay:hover{transform:scale(1.06)} .bigplay svg{width:36px;height:36px;fill:currentColor}
+  .player:not(.edge) .bigplay{opacity:0;pointer-events:none}       /* only at the start and the end */
+
+  /* controls */
+  .bar{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto auto auto;align-items:center;gap:12px;
+    padding:10px clamp(12px,3vw,32px) 12px;background:#07090D;border-top:1px solid var(--faint)}
+  .bar button{height:34px;min-width:34px;padding:0 10px;border-radius:8px;border:1px solid var(--faint);background:#11141B;color:var(--ink);
+    cursor:pointer;font:600 12px var(--mono);display:grid;place-items:center}
+  .bar button:hover{border-color:var(--blue)} .bar button[aria-pressed="true"]{color:var(--yellow)}
+  .bar svg{width:16px;height:16px;fill:currentColor}
+  .time{font:12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .scrub{position:relative;height:30px;display:flex;align-items:center}
+  .scrub input{width:100%;margin:0;accent-color:var(--blue);cursor:pointer;position:relative;z-index:1}
+  .ticks{position:absolute;left:0;right:0;top:50%;height:0;pointer-events:none}
+  .ticks i{position:absolute;top:-7px;width:2px;height:14px;background:var(--yellow);opacity:.7;border-radius:1px}
+  .chapters{display:flex;gap:6px;overflow-x:auto;max-width:42vw;scrollbar-width:none}
+  .chapters button{white-space:nowrap;font-weight:500}
+  .chapters button.on{border-color:var(--yellow);color:var(--yellow)}
+  :focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+  @media (max-width:760px){
+    .bar{grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px}
+    .time{font-size:11px}
+    .chapters,#speed{display:none}
+    .lt{max-width:70%}
+    .src{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .caption.cap-in,.lt,.rail,.src{animation:none;transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="player" id="player">
+  <div class="screen">
+    <!-- ── SCENE: everything is drawn in this 1600×900 SVG. Rewrite per explainer. ──
+         Rules: elements that appear later carry class "h"; paths that draw on carry class
+         "draw" + pathLength="1". Never put a transform="" attribute on an element you animate
+         with move()/rise() — wrap it in a <g transform> and animate the child.            -->
+    <svg class="scene" id="scene" viewBox="0 0 1600 900" role="img" aria-label="The supervisors' reference-node method, tested">
+      <g class="grid" id="grid"></g>
+      <g id="q">
+        <text id="qT" class="h" x="800" y="190" font-size="48" font-weight="700" text-anchor="middle">What are the “reference nodes” in the title?</text>
+        <text id="qS" class="h" x="800" y="260" font-size="27" text-anchor="middle" fill="#8B93A7">pipeline/myLibrary.py · MyMethod(uzel = 500, x, y) — the supervisors' own code</text>
+      </g>
+      <g id="alg">
+        <path id="poly" class="h" fill="none" stroke="#58C4DD" stroke-width="3.5" d=""/>
+        <g id="pts" class="h"></g>
+        <g id="tri" class="h">
+          <path id="triAB" fill="none" stroke="#F4D345" stroke-width="3" d=""/>
+          <path id="triAC" fill="none" stroke="#FC6255" stroke-width="3" stroke-dasharray="8 6" d=""/>
+          <text id="tA" font-size="26" fill="#F4D345">A</text><text id="tB" font-size="26" fill="#F4D345">B</text><text id="tC" font-size="26" fill="#F4D345">C</text>
+        </g>
+        <text id="formula" class="h m" x="800" y="760" font-size="40" text-anchor="middle" fill="#ECEFF4">d<tspan class="up">(B) = |</tspan>AB<tspan class="up">| + |</tspan>BC<tspan class="up">| − |</tspan>AC<tspan class="up">|</tspan></text>
+        <text id="nodeCount" class="h" x="1420" y="250" font-size="30" text-anchor="end" fill="#F4D345">points: 60</text>
+      </g>
+      <g id="feat">
+        <text id="fH" class="h" x="800" y="170" font-size="34" text-anchor="middle">The features: lengths of what is left</text>
+        <g id="fBars"></g>
+        <text id="fE" class="h" x="520" y="700" font-size="25" text-anchor="middle" fill="#58C4DD">edges |AB| (N − 1)</text>
+        <text id="fC" class="h" x="1100" y="700" font-size="25" text-anchor="middle" fill="#F4D345">chords |AC| (N − 2)</text>
+        <text id="fN" class="h" x="800" y="770" font-size="27" text-anchor="middle">÷ their sum · N = 500 nodes → 997 per lead × 12 leads = 11,964 features</text>
+      </g>
+      <g id="bug">
+        <text id="bH" class="h" x="800" y="170" font-size="34" text-anchor="middle">A bug in the original: 16-bit arithmetic</text>
+        <text id="b1" class="h m" x="800" y="300" font-size="44" text-anchor="middle">(<tspan class="up">200 − 0)² in int16 = −25,536</tspan></text>
+        <text id="b2" class="h" x="800" y="390" font-size="28" text-anchor="middle">.mat amplitudes are int16; any step over 181 µV overflows when squared</text>
+        <text id="b3" class="h" x="800" y="450" font-size="28" text-anchor="middle" fill="#FC6255">√(negative) = NaN → np.argmin picks the NaN first → the wrong points are removed</text>
+        <text id="b4" class="h" x="800" y="520" font-size="28" text-anchor="middle">record JS00001: 856 of 59,976 squared chords negative at the first stage</text>
+        <text id="b5" class="h" x="800" y="610" font-size="28" text-anchor="middle" fill="#83C167">fix: float64 · fast exact port (heap) · identical nodes on 24 leads, max diff 3.5e-17</text>
+      </g>
+      <g id="test">
+        <text id="tH" class="h" x="800" y="170" font-size="34" text-anchor="middle">Same records, same splits as the CNN, 5 seeds</text>
+        <g id="tBlocks"></g>
+      </g>
+      <g id="res">
+        <text id="rH" class="h" x="800" y="150" font-size="32" text-anchor="middle">Macro-AUROC, mean over 5 seeds (0.5 = guessing)</text>
+        <g id="rAxis" class="h"></g>
+        <g id="rDots"></g>
+        <text id="rF1" class="h" x="800" y="770" font-size="26" text-anchor="middle" fill="#ECEFF4">macro-F1 on Chapman test: CNN 0.720 · reference-node dense 0.213 · reference-node SVM 0.123</text>
+        <text id="rV" class="h" x="800" y="815" font-size="27" font-weight="700" text-anchor="middle" fill="#FC6255">primary: SVM − CNN = −0.597 macro-F1, worse in 5 of 5 seeds</text>
+      </g>
+      <g id="why">
+        <text id="wH" class="h" x="800" y="170" font-size="34" text-anchor="middle">Feature k means something different in every record (schematic)</text>
+        <g id="wRows"></g>
+        <text id="wT" class="h" x="800" y="700" font-size="27" text-anchor="middle">feature k = “the k-th remaining edge”: its place in the heartbeat moves from record to record</text>
+        <text id="wD" class="h" x="800" y="760" font-size="25" text-anchor="middle" fill="#83C167">order-free quantiles (G2, 5 fresh seeds): macro-F1 0.440 — but 500 uniform samples give 0.458</text>
+      </g>
+      <g id="recap">
+        <text id="rc0" class="h" x="800" y="230" font-size="44" font-weight="700" text-anchor="middle">Recap</text>
+        <text id="rc1" class="h" x="800" y="330" font-size="29" text-anchor="middle">Reference nodes = points kept by greedy curve simplification (500 of 5,000).</text>
+        <text id="rc2" class="h" x="800" y="405" font-size="29" text-anchor="middle">The original code overflowed in int16; an exact float64 port fixes it.</text>
+        <text id="rc3" class="h" x="800" y="480" font-size="29" text-anchor="middle">In their original layout they barely beat guessing (AUROC 0.56–0.60; zero-shot ≈ 0.52).</text>
+        <text id="rc4" class="h" x="800" y="555" font-size="29" text-anchor="middle">The CNN on the full signal: AUROC 0.946 in-domain, 0.878 zero-shot.</text>
+        <text id="rc5" class="h" x="800" y="640" font-size="29" text-anchor="middle" fill="#F4D345">Order-free, they reach 0.44 F1 — uniform samples match or beat them: the node choice adds nothing.</text>
+      </g>
+      <g id="layer"></g>
+    </svg>
+    <div class="rail" id="rail"><span id="railk"></span><span class="bar"></span></div>
+    <div class="lt" id="lt" aria-live="polite"><div class="lt-k" id="ltk"></div><div class="lt-t" id="ltt"></div><div class="lt-s" id="lts"></div></div>
+    <div class="caption" id="caption" aria-live="polite"></div>
+    <div class="src" id="src"></div>
+    <button class="bigplay" id="bigplay" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+
+  <div class="bar">
+    <button id="play" aria-label="Play (Space)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+    <span class="time" id="time">0:00 / 0:00</span>
+    <div class="scrub"><div class="ticks" id="ticks"></div><input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="Seek"></div>
+    <div class="chapters" id="chapters"></div>
+    <button id="speed" aria-label="Playback speed">1×</button>
+    <button id="cc" aria-label="Captions (C)" aria-pressed="true">CC</button>
+    <button id="fs" aria-label="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zm10-5h6v5h-2V6h-3zM6 15v3h3v2H4v-5zm12 3v-3h2v5h-5v-2z"/></svg></button>
+  </div>
+</div>
+
+<script>
+/* ── ENGINE: a scrubbable timeline. Every animation is a pure function of the clock, so
+   pause, seek, rewind and speed all work. Times are in SECONDS.
+
+     show(t, sel, dur)            fade in            hide(t, sel, dur)   fade out
+     rise(t, sel, dur)            fade in + slide up draw(t, sel, dur)   stroke draws on
+     move(t, sel, [x0,y0], [x1,y1], dur)            translate (px = SVG units)
+     anim(t, sel, keyframes, dur, {stagger, easing}) any Web Animations keyframes
+     pulse(t, sel, dur)           a brief dip in opacity, to point at something already on screen
+     tween(t, dur, fn(p), key, linear)              per-frame JS; linear=true skips the easing
+     count(t, sel, from, to, dur, decimals)         number roll on a <tspan>/<text>
+     flow(t, pathSel, dur, {n, gap, r, color, linear})  packets travel along a path
+     zoom(t, dur, [x, y, w, h])   camera move: animate the viewBox (calls in time order)
+     callout(t, ax, ay, bx, by, text, color)        leader line from a point to a label (build time)
+     say(t, text)                 caption from t on (slides up on each change)
+     lower(t, kicker, title, sub, dur)              lower-third title card for dur seconds
+     step(t, n, total, label)     step rail at the top left; the last step reached stays on
+     source(t, text)              source line at the bottom left; the last one reached stays on
+     chapter(t, title)            seekable marker       hold(t)  keep the last frame until t
+   `sel` is a CSS selector, an element, or a list.                                       */
+const X = (function(){
+  var EASE = "cubic-bezier(.65,0,.35,1)";   // Manim's smooth
+  var anims = [], tweens = [], caps = [], chaps = [], lowers = [], steps = [], srcs = [], zooms = [];
+  var end = 0, now = 0, playing = false, rate = 1, last = null, dirty = true, pk = 0, zoomTo = [0, 0, 1600, 900];
+  function els(s){ return typeof s === "string" ? [].slice.call(document.querySelectorAll(s)) : (s.length != null ? [].slice.call(s) : [s]); }
+  function ext(t){ end = Math.max(end, t); }
+  function svgEl(tag){ return document.createElementNS("http://www.w3.org/2000/svg", tag); }
+  function anim(t, sel, kf, dur, o){
+    dur = dur == null ? .8 : dur; o = o || {};
+    els(sel).forEach(function(el, i){
+      var start = t + (o.stagger || 0) * i;
+      var a = el.animate(kf, {duration: dur * 1000, delay: start * 1000, fill: "forwards", easing: o.easing || EASE});
+      a.pause(); anims.push(a); ext(start + dur);
+    });
+  }
+  function ease(p){ return p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; }
+  function clamp01(p){ return Math.max(0, Math.min(1, p)); }
+  var api = {
+    anim: anim,
+    show: function(t, s, d, o){ anim(t, s, [{opacity: 0}, {opacity: 1}], d == null ? .6 : d, o); },
+    hide: function(t, s, d, o){ anim(t, s, [{opacity: 1}, {opacity: 0}], d == null ? .5 : d, o); },
+    rise: function(t, s, d, o){ anim(t, s, [{opacity: 0, transform: "translateY(24px)"}, {opacity: 1, transform: "translateY(0)"}], d == null ? .7 : d, o); },
+    draw: function(t, s, d, o){ anim(t, s, [{strokeDashoffset: 1}, {strokeDashoffset: 0}], d == null ? 1.2 : d, o); },
+    move: function(t, s, a, b, d, o){ anim(t, s, [{transform: "translate(" + a[0] + "px," + a[1] + "px)"}, {transform: "translate(" + b[0] + "px," + b[1] + "px)"}], d == null ? 1 : d, o); },
+    pulse: function(t, s, d){ anim(t, s, [{opacity: 1}, {opacity: .25}, {opacity: 1}], d == null ? 1.2 : d, {easing: "ease-in-out"}); },
+    tween: function(t, dur, fn, key, linear){ tweens.push({t: t, dur: dur, fn: fn, key: key || tweens.length + ":", lin: !!linear}); ext(t + dur); },
+    count: function(t, sel, a, b, dur, dec){
+      els(sel).forEach(function(el){ api.tween(t, dur == null ? 1 : dur, function(p){ el.textContent = (a + (b - a) * p).toFixed(dec || 0); }, el); });
+    },
+    flow: function(t, sel, dur, o){
+      o = o || {};
+      var path = typeof sel === "string" ? document.querySelector(sel) : sel;
+      var svg = document.getElementById("scene"), L = path.getTotalLength(), n = o.n || 3, gap = o.gap == null ? .35 : o.gap;
+      for (var k = 0; k < n; k++) {
+        var c = svgEl("circle");
+        c.setAttribute("r", o.r || 9); c.setAttribute("fill", o.color || "#F4D345"); c.setAttribute("class", "packet");
+        c.setAttribute("cx", 0); c.setAttribute("cy", 0); c.setAttribute("opacity", 0);
+        svg.appendChild(c);
+        (function(c, start){
+          api.tween(start, dur, function(p){
+            var pt = path.getPointAtLength(clamp01(p) * L);
+            c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y);
+            c.setAttribute("opacity", p <= 0 || p >= 1 ? 0 : 1);
+          }, "pk" + (++pk), !!o.linear);
+        })(c, t + k * gap);
+      }
+    },
+    zoom: function(t, dur, vb){
+      // each zoom starts where the previous one ended; render() picks the last zoom that has started
+      var from = zoomTo.slice();
+      zooms.push({t: t, dur: dur, from: from, to: vb.slice()});
+      zoomTo = vb.slice(); ext(t + dur);
+    },
+    callout: function(t, ax, ay, bx, by, text, color){
+      var svg = document.getElementById("scene"), col = color || "#F4D345", g = svgEl("g");
+      g.setAttribute("class", "h");
+      var ln = svgEl("path");
+      ln.setAttribute("d", "M" + ax + " " + ay + " L" + bx + " " + by);
+      ln.setAttribute("class", "draw"); ln.setAttribute("pathLength", "1"); ln.setAttribute("fill", "none");
+      ln.setAttribute("stroke", col); ln.setAttribute("stroke-width", "2.5");
+      var dot = svgEl("circle");
+      dot.setAttribute("cx", ax); dot.setAttribute("cy", ay); dot.setAttribute("r", 7); dot.setAttribute("fill", col);
+      var tx = svgEl("text");
+      var right = bx >= ax;
+      tx.setAttribute("x", bx + (right ? 10 : -10)); tx.setAttribute("y", by + 9);
+      tx.setAttribute("text-anchor", right ? "start" : "end"); tx.setAttribute("font-size", 26);
+      tx.setAttribute("fill", "#ECEFF4"); tx.textContent = text;
+      g.appendChild(ln); g.appendChild(dot); g.appendChild(tx); svg.appendChild(g);
+      api.show(t, g, .4); api.draw(t + .1, ln, .6);
+    },
+    say: function(t, text){ caps.push({t: t, text: text}); ext(t + 2); },
+    lower: function(t, kicker, title, sub, dur){
+      var d = dur == null ? 4.5 : dur;
+      lowers.push({t: t, end: t + d, kicker: kicker || "", title: title || "", sub: sub || ""}); ext(t + d);
+    },
+    step: function(t, n, total, label){ steps.push({t: t, n: n, total: total, label: label}); },
+    source: function(t, text){ srcs.push({t: t, text: text}); },
+    chapter: function(t, title){ chaps.push({t: t, title: title}); },
+    hold: function(t){ ext(t); },                          // keep the last frame on screen until t
+    get end(){ return end; }, get now(){ return now; }
+  };
+
+  var scrub, timeEl, capEl, player, playBtn, chapBtns = [], railEl, railK, ltEl, ltK, ltT, ltS, srcEl;
+  function fmt(s){ s = Math.max(0, s); return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); }
+  function last_of(list, pred){ var hit = null; list.forEach(function(k){ if (pred(k)) hit = k; }); return hit; }
+  function render(){
+    anims.forEach(function(a){ a.currentTime = now * 1000; });
+    var seen = {};
+    tweens.forEach(function(tw){
+      if (now >= tw.t || !seen[tw.key]) {
+        var p = clamp01((now - tw.t) / tw.dur);
+        tw.fn(tw.lin ? p : ease(p));
+      }
+      seen[tw.key] = 1;
+    });
+    var c = ""; caps.forEach(function(k){ if (k.t <= now) c = k.text; });
+    if (capEl.textContent !== c) {
+      capEl.textContent = c;
+      if (c) { capEl.classList.remove("cap-in"); void capEl.offsetWidth; capEl.classList.add("cap-in"); }
+    }
+    var ci = -1; chaps.forEach(function(k, i){ if (k.t <= now + .01) ci = i; });
+    scrub.value = now; timeEl.textContent = fmt(now) + " / " + fmt(end) + (ci >= 0 ? " · " + chaps[ci].title : "");
+    player.classList.toggle("edge", !playing && (now <= .01 || now >= end - .01));
+    chapBtns.forEach(function(b, i){ b.classList.toggle("on", i === ci); });
+
+    var lw = last_of(lowers, function(k){ return k.t <= now && now < k.end; });
+    ltEl.classList.toggle("on", !!lw);
+    if (lw) { ltK.textContent = lw.kicker; ltT.textContent = lw.title; ltS.textContent = lw.sub; }
+
+    var st = last_of(steps, function(k){ return k.t <= now; });
+    railEl.classList.toggle("on", !!st);
+    if (st) { railK.textContent = st.n + " / " + st.total + "  " + st.label; railEl.style.setProperty("--p", st.n / st.total); }
+
+    var zm = last_of(zooms, function(k){ return k.t <= now; }), vb = [0, 0, 1600, 900];
+    if (zm) {
+      var zp = ease(clamp01((now - zm.t) / zm.dur));
+      vb = zm.from.map(function(a, i){ return a + (zm.to[i] - a) * zp; });
+    }
+    var svgRoot = document.getElementById("scene"), vbs = vb.join(" ");
+    if (svgRoot.getAttribute("viewBox") !== vbs) svgRoot.setAttribute("viewBox", vbs);
+
+    var sr = last_of(srcs, function(k){ return k.t <= now; });
+    srcEl.classList.toggle("on", !!sr);
+    if (sr && srcEl.textContent !== sr.text) srcEl.textContent = sr.text;
+  }
+  function setPlaying(p){
+    playing = p; last = null; player.classList.toggle("playing", p);
+    playBtn.innerHTML = p ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    document.getElementById("bigplay").innerHTML = now >= end - .01
+      ? '<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    if (!p) { try { history.replaceState(null, "", "#t=" + now.toFixed(1)); } catch (e) { /* file:// or sandboxed frame */ } }
+  }
+  function seek(t){ now = Math.max(0, Math.min(end, t)); dirty = true; }
+  function toggle(){ if (!playing && now >= end - .01) seek(0); setPlaying(!playing); }
+  function loop(ts){
+    if (playing) {
+      if (last != null) now = Math.min(end, now + (ts - last) / 1000 * rate);
+      last = ts; dirty = true;
+      if (now >= end) setPlaying(false);
+    }
+    if (dirty) { render(); dirty = false; }
+    requestAnimationFrame(loop);
+  }
+
+  api.start = function(){
+    end += .5;
+    tweens.sort(function(a, b){ return a.t - b.t; });
+    caps.sort(function(a, b){ return a.t - b.t; });
+    lowers.sort(function(a, b){ return a.t - b.t; });
+    steps.sort(function(a, b){ return a.t - b.t; });
+    srcs.sort(function(a, b){ return a.t - b.t; });
+    zooms.sort(function(a, b){ return a.t - b.t; });
+    player =document.getElementById("player"); scrub = document.getElementById("scrub");
+    timeEl = document.getElementById("time"); capEl = document.getElementById("caption"); playBtn = document.getElementById("play");
+    railEl = document.getElementById("rail"); railK = document.getElementById("railk");
+    ltEl = document.getElementById("lt"); ltK = document.getElementById("ltk"); ltT = document.getElementById("ltt"); ltS = document.getElementById("lts");
+    srcEl = document.getElementById("src");
+    scrub.max = end;
+    scrub.addEventListener("input", function(){ seek(parseFloat(scrub.value)); });
+    var ticks = document.getElementById("ticks"), chapWrap = document.getElementById("chapters");
+    chaps.forEach(function(k, i){
+      var b = document.createElement("button"); b.textContent = i + 1; b.title = k.title; b.setAttribute("aria-label", "Chapter " + (i + 1) + ": " + k.title);
+      b.addEventListener("click", function(){ seek(k.t); }); chapWrap.appendChild(b); chapBtns.push(b);
+      if (k.t > 0) { var m = document.createElement("i"); m.style.left = "calc(" + (k.t / end * 100) + "% - 1px)"; ticks.appendChild(m); }
+    });
+    playBtn.addEventListener("click", toggle);
+    document.getElementById("bigplay").addEventListener("click", toggle);
+    document.getElementById("scene").addEventListener("click", toggle);
+    var speeds = [1, 1.5, 2, .5], si = 0, sb = document.getElementById("speed");
+    sb.addEventListener("click", function(){ si = (si + 1) % speeds.length; rate = speeds[si]; sb.textContent = rate + "×"; });
+    var cc = document.getElementById("cc");
+    function ccToggle(){ var off = player.classList.toggle("nocc"); cc.setAttribute("aria-pressed", !off); }
+    cc.addEventListener("click", ccToggle);
+    function fsToggle(){ document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen && player.requestFullscreen(); }
+    document.getElementById("fs").addEventListener("click", fsToggle);
+    function chapterStep(d){
+      var ci = 0; chaps.forEach(function(k, i){ if (k.t <= now + .01) ci = i; });
+      var tgt = chaps[Math.max(0, Math.min(chaps.length - 1, ci + d))]; if (tgt) seek(tgt.t);
+    }
+    document.addEventListener("keydown", function(e){
+      if (e.target.tagName === "INPUT" && e.key !== " ") return;
+      var k = e.key;
+      if (k === " " || k === "k" || k === "K") { e.preventDefault(); toggle(); }
+      else if (k === "ArrowRight" || k === "l" || k === "L") { e.preventDefault(); seek(now + 5); }
+      else if (k === "ArrowLeft" || k === "j" || k === "J") { e.preventDefault(); seek(now - 5); }
+      else if (k === "PageDown" || k === "]") { e.preventDefault(); chapterStep(1); }
+      else if (k === "PageUp" || k === "[") { e.preventDefault(); chapterStep(-1); }
+      else if (k === "Home") seek(0); else if (k === "End") seek(end);
+      else if (k === "f" || k === "F") fsToggle(); else if (k === "c" || k === "C") ccToggle();
+      else if (k === ",") seek(now - 1 / 30); else if (k === ".") seek(now + 1 / 30);
+    });
+    var m = /t=([\d.]+)/.exec(location.hash);
+    seek(m ? parseFloat(m[1]) : 0); setPlaying(false);
+    requestAnimationFrame(loop);
+    // autoplay from the start, like a video; reduced motion waits for the viewer to press play
+    if (!m && !matchMedia("(prefers-reduced-motion:reduce)").matches) setTimeout(function(){ setPlaying(true); }, 600);
+  };
+  return api;
+})();
+</script>
+
+<script>
+/* ── SCRIPT: storyboard. Numbers: results/followup_s1_a0_g1_summary.json, logs/refnode/validate_nodes.log, the follow-up protocol ── */
+(function(){
+  var g = document.getElementById("grid"), NS = "http://www.w3.org/2000/svg";
+  for (var x = 0; x <= 1600; x += 100) g.insertAdjacentHTML("beforeend", '<line x1="' + x + '" y1="0" x2="' + x + '" y2="900"/>');
+  for (var y = 0; y <= 900; y += 100) g.insertAdjacentHTML("beforeend", '<line x1="0" y1="' + y + '" x2="1600" y2="' + y + '"/>');
+  function $(id){ return document.getElementById(id); }
+  function el(parent, tag, attrs, text){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; (typeof parent === "string" ? $(parent) : parent).appendChild(e); return e; }
+
+  /* one beat sampled at 60 points; greedy removal exactly as MyMethod (min |AB|+|BC|-|AC|, first index on ties) */
+  function beat(t){ function gs(c, w, a){ return a * Math.exp(-Math.pow((t - c) / w, 2)); }
+    return gs(.20, .03, .16) + gs(.37, .012, -.12) + gs(.40, .013, 1) + gs(.43, .013, -.28) + gs(.65, .055, .3); }
+  var N = 60, KEEP = 14, P = [];
+  for (var i = 0; i < N; i++){ var t = i / (N - 1); P.push([250 + 1100 * t, 560 - 330 * beat(t)]); }
+  function D(a, b){ return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  var alive = P.map(function(){ return true; }), order = [], firstTri = null;
+  (function(){ var idx = P.map(function(_, i){ return i; });
+    while (idx.length > KEEP){
+      var best = -1, bd = Infinity;
+      for (var k = 1; k < idx.length - 1; k++){ var d = D(P[idx[k - 1]], P[idx[k]]) + D(P[idx[k]], P[idx[k + 1]]) - D(P[idx[k - 1]], P[idx[k + 1]]);
+        if (d < bd){ bd = d; best = k; } }
+      if (!firstTri) firstTri = [idx[best - 1], idx[best], idx[best + 1]];
+      order.push(idx[best]); idx.splice(best, 1);
+    } })();
+  var circ = P.map(function(p){ return el("pts", "circle", {cx: p[0], cy: p[1], r: 6, fill: "#ECEFF4"}); });
+  function drawUpTo(nRemoved){
+    var dead = {}; for (var k = 0; k < nRemoved; k++) dead[order[k]] = 1;
+    var d = "", first = true;
+    P.forEach(function(p, i){ circ[i].setAttribute("opacity", dead[i] ? 0 : 1); circ[i].setAttribute("fill", dead[i] ? "#ECEFF4" : (nRemoved >= order.length ? "#F4D345" : "#ECEFF4"));
+      if (!dead[i]){ d += (first ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1); first = false; } });
+    $("poly").setAttribute("d", d);
+    $("nodeCount").textContent = "points: " + (N - nRemoved) + (nRemoved >= order.length ? " (reference nodes)" : "");
+  }
+  drawUpTo(0);
+  var A = P[firstTri[0]], B = P[firstTri[1]], Cc = P[firstTri[2]];
+  /* show the triangle on a peak point instead, where d is large, then on the first-removed point */
+  var pk = 24, Ap = P[pk - 1], Bp = P[pk], Cp = P[pk + 1];
+  function setTri(a, b, c){ $("triAB").setAttribute("d", "M" + a + " L" + b + " L" + c); $("triAC").setAttribute("d", "M" + a + " L" + c);
+    $("tA").setAttribute("x", a[0] - 30); $("tA").setAttribute("y", a[1] - 12); $("tB").setAttribute("x", b[0] - 8); $("tB").setAttribute("y", b[1] - 18);
+    $("tC").setAttribute("x", c[0] + 12); $("tC").setAttribute("y", c[1] - 12); }
+  setTri(Ap, Bp, Cp);
+
+  /* feature bars from the 14 kept nodes */
+  var keep = P.map(function(_, i){ return i; }).filter(function(i){ return order.indexOf(i) < 0; });
+  var edges = [], chords = [];
+  for (var k = 0; k < keep.length - 1; k++) edges.push(D(P[keep[k]], P[keep[k + 1]]));
+  for (var k = 1; k < keep.length - 1; k++) chords.push(D(P[keep[k - 1]], P[keep[k + 1]]));
+  var tot = edges.concat(chords).reduce(function(a, b){ return a + b; }, 0), all = edges.concat(chords);
+  all.forEach(function(v, i){ var h = v / tot * 1900, x = 260 + i * 42 + (i >= edges.length ? 30 : 0);
+    el("fBars", "rect", {id: "fb" + i, "class": "h", x: x, y: 640 - h, width: 32, height: h, rx: 3, fill: i < edges.length ? "#58C4DD" : "#F4D345"}); });
+
+  /* test design blocks */
+  [["Chapman records", "same 43,630 rows, same 5 seeds", "#8B93A7", 150], ["MyMethod features", "11,964 per record (500 nodes)", "#58C4DD", 560],
+   ["linear SVM", "the proposal's “SVM”", "#F4D345", 970], ["dense net", "supervisors' architecture", "#9A72AC", 970]].forEach(function(b, i){
+    var y0 = i < 3 ? 400 : 540, gg = el("tBlocks", "g", {id: "tb" + i, "class": "h"});
+    el(gg, "rect", {x: b[3], y: y0, width: 380, height: 100, rx: 12, fill: b[2] + "22", stroke: b[2], "stroke-width": 2.5});
+    el(gg, "text", {x: b[3] + 190, y: y0 + 42, "font-size": 26, "font-weight": 700, "text-anchor": "middle", fill: b[2]}, b[0]);
+    el(gg, "text", {x: b[3] + 190, y: y0 + 76, "font-size": 21, "text-anchor": "middle", fill: "#ECEFF4"}, b[1]);
+  });
+  el("tBlocks", "text", {id: "tbNote", "class": "h", x: 800, y: 720, "font-size": 25, "text-anchor": "middle", fill: "#ECEFF4"}, "compared with the CNN on the same test records · zero-shot on PTB-XL folds 1–10");
+
+  /* results: macro-AUROC dots (in-domain and zero-shot fold 10) */
+  var R = [["CNN (no augmentation)", .946, .878, "#58C4DD"], ["reference nodes + dense", .604, .586, "#9A72AC"], ["reference nodes + SVM", .563, .521, "#F4D345"]];
+  function yv(v){ return 690 - (v - .45) / .55 * 470; }
+  [.5, .6, .7, .8, .9, 1.0].forEach(function(v){
+    el("rAxis", "line", {x1: 330, x2: 1380, y1: yv(v), y2: yv(v), stroke: v === .5 ? "#FC6255" : "rgba(255,255,255,.12)", "stroke-width": v === .5 ? 2 : 1, "stroke-dasharray": v === .5 ? "8 6" : "0"});
+    el("rAxis", "text", {x: 310, y: yv(v) + 8, "font-size": 22, "text-anchor": "end", fill: v === .5 ? "#FC6255" : "#8B93A7"}, v.toFixed(1));
+  });
+  el("rAxis", "text", {x: 640, y: 720, "font-size": 23, "text-anchor": "middle", fill: "#8B93A7"}, "Chapman test (in-domain)");
+  el("rAxis", "text", {x: 1080, y: 720, "font-size": 23, "text-anchor": "middle", fill: "#8B93A7"}, "PTB-XL fold 10 (zero-shot)");
+  R.forEach(function(r, i){ var gg = el("rDots", "g", {id: "rd" + i, "class": "h"});
+    el(gg, "line", {x1: 640, y1: yv(r[1]), x2: 1080, y2: yv(r[2]), stroke: r[3], "stroke-width": 3, opacity: .6});
+    el(gg, "circle", {cx: 640, cy: yv(r[1]), r: 11, fill: r[3]}); el(gg, "circle", {cx: 1080, cy: yv(r[2]), r: 11, fill: r[3]});
+    el(gg, "text", {x: 610, y: yv(r[1]) + 8, "font-size": 23, "text-anchor": "end", fill: r[3]}, r[1].toFixed(3));
+    el(gg, "text", {x: 1105, y: yv(r[2]) + 8, "font-size": 23, fill: r[3]}, r[2].toFixed(3) + "  " + r[0]);
+  });
+
+  /* why: two records, the k-th edge falls at different places */
+  [[0, 0.0], [1, 0.07]].forEach(function(rr){
+    var y0 = 360 + rr[0] * 190, shift = rr[1], gg = el("wRows", "g", {id: "wr" + rr[0], "class": "h"}), d = "";
+    for (var i = 0; i <= 200; i++){ var t = i / 200, tt = (t - shift + 1) % 1; d += (i ? "L" : "M") + (250 + 1100 * t).toFixed(1) + " " + (y0 - 120 * beat(tt)).toFixed(1); }
+    el(gg, "path", {d: d, fill: "none", stroke: "#58C4DD", "stroke-width": 3});
+    el(gg, "text", {x: 230, y: y0 + 8, "font-size": 23, "text-anchor": "end", fill: "#8B93A7"}, "record " + (rr[0] + 1));
+    var xa, xb;
+    if (rr[0] === 0) { xa = 250 + 1100 * .385; xb = 250 + 1100 * .42; }          /* record 1: edge #6 on the QRS */
+    else { xa = 250 + 1100 * (.17 + shift); xb = 250 + 1100 * (.235 + shift); } /* record 2: extra nodes earlier push it onto the P wave */
+    el(gg, "rect", {x: xa, y: y0 - 140, width: Math.max(8, xb - xa), height: 160, fill: "#F4D34533", stroke: "#F4D345", "stroke-width": 2});
+    el(gg, "text", {x: xa + 4, y: y0 - 150, "font-size": 22, fill: "#F4D345"}, "edge #6");
+  });
+
+  /* ── storyboard ── */
+  X.chapter(0, "The question");
+  X.step(0.3, 1, 7, "Question");
+  X.lower(0.4, "Master's thesis · ECG", "The supervisors' reference nodes", "Found in pipeline/, tested on the leakage-free split", 4.5);
+  X.rise(0.8, "#qT", .8); X.show(2.4, "#qS", .6);
+  X.say(1.0, "The thesis title promises a “reference node method”. The supervisors' own code defines it.");
+  X.source(2.4, "Source: ML/ekg/pipeline/myLibrary.py, invarintySignal-01.py");
+
+  X.chapter(6.5, "Greedy simplification");
+  X.step(6.5, 2, 7, "Algorithm");
+  X.hide(6.5, "#qT, #qS", .5);
+  X.show(7.0, "#poly, #pts, #nodeCount", .6);
+  X.say(7.0, "Treat one lead as a polyline of points: sample index across, amplitude up.");
+  X.show(10.0, "#tri", .5); X.show(10.4, "#formula", .6);
+  X.say(10.0, "For every point B, measure how much the curve shortens if B is removed: d = |AB| + |BC| − |AC|.");
+  X.say(14.5, "On a peak d is large: removing B would cut the corner.");
+  X.tween(17.0, 1.0, function(p){ var a = [Ap[0] + (A[0] - Ap[0]) * p, Ap[1] + (A[1] - Ap[1]) * p], b = [Bp[0] + (B[0] - Bp[0]) * p, Bp[1] + (B[1] - Bp[1]) * p], c = [Cp[0] + (Cc[0] - Cp[0]) * p, Cp[1] + (Cc[1] - Cp[1]) * p]; setTri(a, b, c); }, "tri");
+  X.say(17.0, "On a flat stretch d is almost zero: B adds nothing to the shape.");
+  X.hide(20.5, "#tri", .4);
+  X.tween(21.0, 8.0, function(p){ drawUpTo(Math.round(order.length * p)); }, "rm", true);
+  X.say(21.0, "Repeatedly delete the point with the smallest d. Flat parts go first; peaks and corners survive.");
+  X.say(29.2, "What remains are the reference nodes. The real code keeps 500 of each lead's 5,000 samples.");
+  X.source(21.0, "Source: MyMethod in pipeline/myLibrary.py (exact port: training/reference_node_features.py)");
+
+  X.chapter(33.5, "The features");
+  X.step(33.5, 3, 7, "Features");
+  X.hide(33.5, "#poly, #pts, #formula, #nodeCount", .5);
+  X.show(34.0, "#fH", .5);
+  X.show(34.6, all.map(function(_, i){ return "#fb" + i; }).join(", "), .3, {stagger: .08});
+  X.show(35.2, "#fE", .5); X.show(36.4, "#fC", .5);
+  X.say(34.6, "The features are the lengths that remain: each edge between neighbouring nodes, then each chord skipping one node.");
+  X.show(39.6, "#fN", .5);
+  X.say(39.6, "Divided by their sum, so the shape, not the size, matters. With 500 nodes: 11,964 numbers per ECG.");
+
+  X.chapter(44.0, "A bug");
+  X.step(44.0, 4, 7, "Bug");
+  X.hide(44.0, "#fH, #fE, #fC, #fN, " + all.map(function(_, i){ return "#fb" + i; }).join(", "), .5);
+  X.show(44.5, "#bH", .5); X.rise(45.0, "#b1", .6);
+  X.say(45.0, "The original receives raw 16-bit integers, and squares them in 16 bits.");
+  X.show(48.0, "#b2", .5); X.show(50.5, "#b3", .5);
+  X.say(50.5, "Squares wrap to negative numbers, square roots become NaN, and argmin removes those points first.");
+  X.show(54.0, "#b4", .5); X.show(56.5, "#b5", .5);
+  X.say(56.5, "We compute in float64 with a fast exact port, checked against the original on 24 leads.");
+  X.source(54.0, "Source: validate_reference_nodes.py; protocol deviation log");
+
+  X.chapter(61.0, "The test");
+  X.step(61.0, 5, 7, "Test");
+  X.hide(61.0, "#bH, #b1, #b2, #b3, #b4, #b5", .5);
+  X.show(61.5, "#tH", .5); X.show(62.0, "#tb0, #tb1, #tb2, #tb3", .5, {stagger: .45});
+  X.say(62.0, "Features from all 43,630 Chapman ECGs, the CNN's exact splits, two classifiers: an SVM and the supervisors' dense network.");
+  X.show(66.0, "#tbNote", .5);
+  X.say(66.0, "Then the same comparison as before: same test records, and zero-shot on PTB-XL.");
+  X.source(62.0, "Source: S1_A0_G1_Experiment_Protocol.md (written before results)");
+
+  X.chapter(70.0, "Result");
+  X.step(70.0, 6, 7, "Result");
+  X.hide(70.0, "#tH, #tb0, #tb1, #tb2, #tb3, #tbNote", .5);
+  X.show(70.5, "#rH, #rAxis", .5);
+  X.show(71.2, "#rd0", .5); X.say(71.2, "The CNN on the full signal: macro-AUROC 0.946 in-domain, 0.878 on another hospital.");
+  X.show(74.5, "#rd1, #rd2", .5, {stagger: .6}); X.say(74.5, "The reference-node features: 0.60 and 0.56 in-domain, barely above guessing on PTB-XL.");
+  X.show(79.0, "#rF1", .5); X.show(80.5, "#rV", .5);
+  X.say(80.0, "The primary test: SVM on reference-node features versus the CNN is worse by 0.597 macro-F1 in every seed.");
+  X.source(71.2, "Source: results/followup_s1_a0_g1_summary.json (G1)");
+
+  X.chapter(85.5, "Why");
+  X.step(85.5, 7, 7, "Why");
+  X.hide(85.5, "#rH, #rAxis, #rd0, #rd1, #rd2, #rF1, #rV", .5);
+  X.show(86.0, "#wH", .5); X.show(86.6, "#wr0, #wr1", .5, {stagger: .5});
+  X.say(86.6, "A likely reason: the vector is ordered by node count, not by time. Edge #6 is a P wave in one ECG and a QRS in another.");
+  X.show(91.0, "#wT", .5); X.show(93.5, "#wD", .5);
+  X.source(93.5, "Source: results/g2_summary.json (G2, seeds 47–51)");
+  X.say(93.5, "Without their order the same features reach 0.440 F1 (pre-registered, seeds 47–51). But 500 evenly spaced samples give 0.458: the information is in the length distribution, not in the node choice.");
+
+  X.chapter(98.5, "Recap");
+  X.source(98.5, "Source: results/followup_s1_a0_g1_summary.json (G1); results/g2_summary.json (G2)");
+  X.hide(98.5, "#wH, #wr0, #wr1, #wT, #wD", .5);
+  X.show(99.0, "#rc0", .5);
+  X.rise(99.8, "#rc1", .6); X.rise(101.4, "#rc2", .6); X.rise(103.0, "#rc3", .6); X.rise(104.6, "#rc4", .6); X.rise(106.2, "#rc5", .6);
+  X.say(99.8, "Measured honestly, the node features as classifier inputs fall far short of the CNN.");
+  X.hold(112);
+  X.start();
+})();
+</script>
+</body>
+</html>

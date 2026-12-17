@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reference-node warp: a controlled test</title>
+<style>
+  /* 3Blue1Brown look with a news-desk layer on top: near-black stage, Manim colours, serif-italic
+     maths, a step rail, lower-third titles and a source line. Always dark. */
+  :root{
+    --bg:#0B0D12; --bg-2:#12151D; --ink:#ECEFF4; --muted:#8B93A7; --faint:rgba(255,255,255,.08);
+    --blue:#58C4DD; --yellow:#F4D345; --green:#83C167; --red:#FC6255; --teal:#5CD0B3; --purple:#9A72AC; --gold:#E1A158;
+    --sans:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    --mono:"Cascadia Code","JetBrains Mono","SF Mono",ui-monospace,Consolas,monospace;
+    --math:"Cambria Math","STIX Two Math","Latin Modern Math","Cambria","Times New Roman",serif;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+  .player{position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+  .screen{position:relative;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);min-height:0;padding:10px;
+    background:radial-gradient(90% 70% at 50% 40%,var(--bg-2),var(--bg) 70%)}
+  .scene{width:min(100%,calc((100vh - 130px) * 16 / 9));aspect-ratio:16/9;height:auto;display:block}
+
+  /* scene marks — base state is the state BEFORE the element's first animation */
+  .scene text{font-family:var(--sans)}
+  .scene text:not([fill]){fill:var(--ink)}                          /* a fill="" attribute must win */
+  .m{font-family:var(--math) !important;font-style:italic}          /* maths: <text class="m"> */
+  .m .up{font-style:normal}                                         /* upright digits/operators */
+  .cap-title{font-size:54px;font-weight:700;letter-spacing:-.5px}
+  .h{opacity:0}                                                     /* hidden until show() */
+  .draw{fill:none;stroke-dasharray:1;stroke-dashoffset:1}           /* needs pathLength="1" */
+  .axis{stroke:var(--muted);stroke-width:2}
+  .grid line{stroke:var(--faint);stroke-width:1}
+  .c-blue{fill:var(--blue)} .c-yellow{fill:var(--yellow)} .c-green{fill:var(--green)} .c-red{fill:var(--red)} .c-teal{fill:var(--teal)}
+  .s-blue{stroke:var(--blue)} .s-yellow{stroke:var(--yellow)} .s-green{stroke:var(--green)} .s-red{stroke:var(--red)}
+  .packet{filter:drop-shadow(0 0 5px currentColor)}
+
+  /* captions: one line under the picture, like subtitles; each new line slides up */
+  .caption{position:absolute;left:50%;bottom:clamp(12px,3.5vh,34px);transform:translateX(-50%);width:min(92%,980px);text-align:center;
+    font-size:clamp(14px,1.9vw,21px);line-height:1.45;color:var(--ink);text-shadow:0 2px 12px #000;pointer-events:none}
+  .caption.cap-in{animation:capIn .5s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes capIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+  .nocc .caption{display:none}
+
+  /* news-desk layer: step rail (top left), lower third (under it), source line (bottom left) */
+  .rail{position:absolute;left:clamp(10px,2.4vw,34px);top:clamp(10px,2.2vh,22px);display:flex;align-items:center;gap:12px;
+    font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);opacity:0;transition:opacity .35s;pointer-events:none}
+  .rail.on{opacity:1}
+  .rail .bar{display:block;width:clamp(70px,9vw,130px);height:3px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden}
+  .rail .bar::after{content:"";display:block;height:100%;background:var(--blue);transform-origin:left;transform:scaleX(var(--p,0));
+    transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+  .lt{position:absolute;left:clamp(10px,2.4vw,34px);top:clamp(40px,7.5vh,74px);max-width:min(46%,520px);padding:10px 14px 10px 16px;
+    border-left:4px solid var(--yellow);background:rgba(7,9,13,.74);opacity:0;transform:translateX(-16px);
+    transition:opacity .4s ease,transform .5s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+  .lt.on{opacity:1;transform:none}
+  .lt-k{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--yellow)}
+  .lt-t{font:700 clamp(15px,1.8vw,22px)/1.25 var(--sans);margin-top:3px}
+  .lt-s{font:400 clamp(12px,1.3vw,15px)/1.4 var(--sans);color:var(--muted);margin-top:3px}
+  .src{position:absolute;left:clamp(10px,2.4vw,34px);bottom:clamp(8px,1.6vh,14px);font:500 11px var(--mono);color:var(--muted);
+    opacity:0;transition:opacity .35s;pointer-events:none;max-width:40%}
+  .src.on{opacity:.9}
+
+  .bigplay{position:absolute;inset:0;margin:auto;width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.4);
+    background:rgba(11,13,18,.55);color:var(--ink);cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(6px);
+    transition:transform .2s,opacity .3s}
+  .bigplay:hover{transform:scale(1.06)} .bigplay svg{width:36px;height:36px;fill:currentColor}
+  .player:not(.edge) .bigplay{opacity:0;pointer-events:none}       /* only at the start and the end */
+
+  /* controls */
+  .bar{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto auto auto;align-items:center;gap:12px;
+    padding:10px clamp(12px,3vw,32px) 12px;background:#07090D;border-top:1px solid var(--faint)}
+  .bar button{height:34px;min-width:34px;padding:0 10px;border-radius:8px;border:1px solid var(--faint);background:#11141B;color:var(--ink);
+    cursor:pointer;font:600 12px var(--mono);display:grid;place-items:center}
+  .bar button:hover{border-color:var(--blue)} .bar button[aria-pressed="true"]{color:var(--yellow)}
+  .bar svg{width:16px;height:16px;fill:currentColor}
+  .time{font:12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .scrub{position:relative;height:30px;display:flex;align-items:center}
+  .scrub input{width:100%;margin:0;accent-color:var(--blue);cursor:pointer;position:relative;z-index:1}
+  .ticks{position:absolute;left:0;right:0;top:50%;height:0;pointer-events:none}
+  .ticks i{position:absolute;top:-7px;width:2px;height:14px;background:var(--yellow);opacity:.7;border-radius:1px}
+  .chapters{display:flex;gap:6px;overflow-x:auto;max-width:42vw;scrollbar-width:none}
+  .chapters button{white-space:nowrap;font-weight:500}
+  .chapters button.on{border-color:var(--yellow);color:var(--yellow)}
+  :focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+  @media (max-width:760px){
+    .bar{grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px}
+    .time{font-size:11px}
+    .chapters,#speed{display:none}
+    .lt{max-width:70%}
+    .src{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .caption.cap-in,.lt,.rail,.src{animation:none;transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="player" id="player">
+  <div class="screen">
+    <!-- ── SCENE: everything is drawn in this 1600×900 SVG. Rewrite per explainer. ──
+         Rules: elements that appear later carry class "h"; paths that draw on carry class
+         "draw" + pathLength="1". Never put a transform="" attribute on an element you animate
+         with move()/rise() — wrap it in a <g transform> and animate the child.            -->
+    <svg class="scene" id="scene" viewBox="0 0 1600 900" role="img" aria-label="Reference-node warp: a controlled test">
+      <g class="grid" id="grid"></g>
+      <!-- 1. the question -->
+      <g id="q">
+        <text id="qTitle" class="h" x="800" y="190" font-size="50" font-weight="700" text-anchor="middle">Does reference-node augmentation help?</text>
+        <line id="qAxis" class="h axis" x1="560" y1="660" x2="1040" y2="660"/>
+        <rect id="qBar0" x="620" y="660" width="140" height="0" fill="#8B93A7"/>
+        <rect id="qBar1" x="840" y="660" width="140" height="0" fill="#FC6255"/>
+        <text id="qV0" class="h" x="690" y="622" font-size="34" text-anchor="middle" fill="#ECEFF4">0.07</text>
+        <text id="qV1" class="h" x="910" y="250" font-size="34" text-anchor="middle" fill="#FC6255">0.97</text>
+        <text id="qL" class="h" x="800" y="710" font-size="24" text-anchor="middle" fill="#8B93A7">macro-F1, old pipeline: augmentation off → on</text>
+        <g id="qStamp" class="h"><rect x="1080" y="380" width="380" height="96" rx="10" fill="none" stroke="#FC6255" stroke-width="4"/>
+          <text x="1270" y="420" font-size="28" font-weight="700" text-anchor="middle" fill="#FC6255">WITHDRAWN</text>
+          <text x="1270" y="456" font-size="22" text-anchor="middle" fill="#FC6255">augmented copies leaked into test</text></g>
+      </g>
+      <!-- 2. the leak -->
+      <g id="leak">
+        <g id="boxTrain" class="h"><rect x="250" y="300" width="460" height="300" rx="16" fill="#58C4DD14" stroke="#58C4DD" stroke-width="3"/>
+          <text x="480" y="345" font-size="30" text-anchor="middle" fill="#58C4DD">train</text></g>
+        <g id="boxTest" class="h"><rect x="890" y="300" width="460" height="300" rx="16" fill="#F4D34514" stroke="#F4D345" stroke-width="3"/>
+          <text x="1120" y="345" font-size="30" text-anchor="middle" fill="#F4D345">test</text></g>
+        <g id="leakCards"></g>
+        <text id="leakBad" class="h" x="800" y="680" font-size="28" text-anchor="middle" fill="#FC6255">augment → split: near-copies of a test record sit in train</text>
+        <text id="leakGood" class="h" x="800" y="680" font-size="28" text-anchor="middle" fill="#83C167">split → augment the training split only, on the fly</text>
+      </g>
+      <!-- 3–4. the warp -->
+      <g id="warp">
+        <text id="lead1" class="h" x="200" y="338" font-size="28" fill="#8B93A7">lead I</text>
+        <text id="lead2" class="h" x="200" y="618" font-size="28" fill="#8B93A7">lead II</text>
+        <path id="ecg1" class="h" fill="none" stroke="#58C4DD" stroke-width="4" d=""/>
+        <path id="ecg2" class="h" fill="none" stroke="#58C4DD" stroke-width="4" d=""/>
+        <g id="fid" class="h"></g>
+        <line id="rLine1" class="h" x1="0" y1="160" x2="0" y2="390" stroke="#F4D345" stroke-width="2" stroke-dasharray="8 8"/>
+        <line id="rLine2" class="h" x1="0" y1="440" x2="0" y2="680" stroke="#F4D345" stroke-width="2" stroke-dasharray="8 8"/>
+        <text id="dtLabel" class="h" x="0" y="418" font-size="26" fill="#FC6255" text-anchor="middle">Δt</text>
+        <g id="origFacts" class="h">
+          <text x="1290" y="250" font-size="26" fill="#ECEFF4">original (per lead):</text>
+          <text x="1290" y="292" font-size="23" fill="#FC6255">• same output every epoch</text>
+          <text x="1290" y="330" font-size="23" fill="#FC6255">• QRS always longer,</text>
+          <text x="1310" y="362" font-size="23" fill="#FC6255">median +7.6 %</text>
+          <text x="1290" y="400" font-size="23" fill="#FC6255">• R peaks shift &gt; 10 ms</text>
+          <text x="1310" y="432" font-size="23" fill="#FC6255">between leads in 20.5 %</text>
+          <text x="1310" y="464" font-size="23" fill="#FC6255">of records</text>
+        </g>
+        <g id="corrFacts" class="h">
+          <text x="1290" y="250" font-size="26" fill="#ECEFF4">corrected (lead II):</text>
+          <text x="1290" y="292" font-size="23" fill="#83C167">• new stretch every draw</text>
+          <text x="1290" y="332" class="m" font-size="25" fill="#83C167">• QRS × U(<tspan class="up">0.92, 1.08</tspan>)</text>
+          <text x="1290" y="372" class="m" font-size="25" fill="#83C167">• rest × U(<tspan class="up">0.96, 1.04</tspan>)</text>
+          <text x="1290" y="412" font-size="23" fill="#83C167">• one warp for all 12 leads</text>
+        </g>
+      </g>
+      <!-- 5. design -->
+      <g id="design">
+        <g id="arms"></g>
+        <path id="isoArrow" class="draw" pathLength="1" fill="none" stroke="#F4D345" stroke-width="3" d="M685 475 C 760 560, 900 560, 965 475"/>
+        <path id="isoArrow2" class="draw" pathLength="1" fill="none" stroke="#F4D345" stroke-width="3" d="M685 475 C 800 610, 1150 610, 1245 475"/>
+        <text id="isoText" class="h" x="965" y="640" font-size="26" fill="#F4D345" text-anchor="middle">they differ only in the node step → compare each with extras</text>
+        <text id="seedsText" class="h" x="800" y="715" font-size="25" text-anchor="middle" fill="#ECEFF4">5 seeds (42–46) · Chapman test n = 8,726 · PTB-XL fold 10 zero-shot n = 2,085 · paired bootstrap, 1,000 resamples</text>
+      </g>
+      <!-- 6. results -->
+      <g id="res">
+        <text id="resTitle" class="h" x="800" y="150" font-size="32" text-anchor="middle" fill="#ECEFF4">PTB-XL zero-shot macro-AUROC, mean ± SD over 5 seeds</text>
+        <g id="resAxis" class="h"></g>
+        <g id="resDots"></g>
+        <g id="resBracket" class="h">
+          <path d="M840 235 V210 H1320 V235" fill="none" stroke="#F4D345" stroke-width="3"/>
+          <text x="1080" y="196" font-size="24" text-anchor="middle" fill="#F4D345">node step: +0.001 / +0.002 · significant in 0/5 and 2/5 seeds</text>
+        </g>
+        <text id="resVerdict" class="h" x="800" y="790" font-size="28" font-weight="700" text-anchor="middle" fill="#F4D345">verdict: no detectable effect (rule needs 4 of 5 seeds)</text>
+      </g>
+      <!-- 7. why -->
+      <g id="why">
+        <text id="whyTitle" class="h" x="800" y="170" font-size="34" text-anchor="middle" fill="#ECEFF4">At 100 Hz a QRS is only about 9 samples</text>
+        <path id="whyQrs" class="h" fill="none" stroke="#58C4DD" stroke-width="5" d=""/>
+        <g id="whySamples" class="h"></g>
+        <g id="whyWarp" class="h"><rect x="0" y="0" width="0" height="24" fill="#83C167" id="whyWarpBar"/>
+          <text id="whyWarpT" x="0" y="0" font-size="25" fill="#83C167">±8 % of a QRS ≈ ±0.7 sample</text></g>
+        <g id="whyShift" class="h"><rect x="0" y="0" width="0" height="24" fill="#FC6255" id="whyShiftBar"/>
+          <text id="whyShiftT" x="0" y="0" font-size="25" fill="#FC6255">shift ±50 ms = ±5 samples (every arm)</text></g>
+      </g>
+      <!-- 8. recap -->
+      <g id="recap">
+        <text id="rc0" class="h" x="800" y="230" font-size="44" font-weight="700" text-anchor="middle">Recap</text>
+        <text id="rc1" class="h" x="800" y="340" font-size="30" text-anchor="middle">The 0.07 → 0.97 jump was data leakage, not the method.</text>
+        <text id="rc2" class="h" x="800" y="420" font-size="30" text-anchor="middle">Leak-free, 5 seeds: the node step adds nothing detectable over its own extras.</text>
+        <text id="rc3" class="h" x="800" y="500" font-size="30" text-anchor="middle">The AUROC gain over no augmentation (about +0.02) comes from shift, scale, wander, noise.</text>
+        <text id="rc4" class="h" x="800" y="580" font-size="30" text-anchor="middle" fill="#F4D345">At 100 Hz a ±8 % warp is smaller than one sample.</text>
+      </g>
+      <g id="layer"></g>
+    </svg>
+    <div class="rail" id="rail"><span id="railk"></span><span class="bar"></span></div>
+    <div class="lt" id="lt" aria-live="polite"><div class="lt-k" id="ltk"></div><div class="lt-t" id="ltt"></div><div class="lt-s" id="lts"></div></div>
+    <div class="caption" id="caption" aria-live="polite"></div>
+    <div class="src" id="src"></div>
+    <button class="bigplay" id="bigplay" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+
+  <div class="bar">
+    <button id="play" aria-label="Play (Space)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+    <span class="time" id="time">0:00 / 0:00</span>
+    <div class="scrub"><div class="ticks" id="ticks"></div><input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="Seek"></div>
+    <div class="chapters" id="chapters"></div>
+    <button id="speed" aria-label="Playback speed">1×</button>
+    <button id="cc" aria-label="Captions (C)" aria-pressed="true">CC</button>
+    <button id="fs" aria-label="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zm10-5h6v5h-2V6h-3zM6 15v3h3v2H4v-5zm12 3v-3h2v5h-5v-2z"/></svg></button>
+  </div>
+</div>
+
+<script>
+/* ── ENGINE: a scrubbable timeline. Every animation is a pure function of the clock, so
+   pause, seek, rewind and speed all work. Times are in SECONDS.
+
+     show(t, sel, dur)            fade in            hide(t, sel, dur)   fade out
+     rise(t, sel, dur)            fade in + slide up draw(t, sel, dur)   stroke draws on
+     move(t, sel, [x0,y0], [x1,y1], dur)            translate (px = SVG units)
+     anim(t, sel, keyframes, dur, {stagger, easing}) any Web Animations keyframes
+     pulse(t, sel, dur)           a brief dip in opacity, to point at something already on screen
+     tween(t, dur, fn(p), key, linear)              per-frame JS; linear=true skips the easing
+     count(t, sel, from, to, dur, decimals)         number roll on a <tspan>/<text>
+     flow(t, pathSel, dur, {n, gap, r, color, linear})  packets travel along a path
+     zoom(t, dur, [x, y, w, h])   camera move: animate the viewBox (calls in time order)
+     callout(t, ax, ay, bx, by, text, color)        leader line from a point to a label (build time)
+     say(t, text)                 caption from t on (slides up on each change)
+     lower(t, kicker, title, sub, dur)              lower-third title card for dur seconds
+     step(t, n, total, label)     step rail at the top left; the last step reached stays on
+     source(t, text)              source line at the bottom left; the last one reached stays on
+     chapter(t, title)            seekable marker       hold(t)  keep the last frame until t
+   `sel` is a CSS selector, an element, or a list.                                       */
+const X = (function(){
+  var EASE = "cubic-bezier(.65,0,.35,1)";   // Manim's smooth
+  var anims = [], tweens = [], caps = [], chaps = [], lowers = [], steps = [], srcs = [], zooms = [];
+  var end = 0, now = 0, playing = false, rate = 1, last = null, dirty = true, pk = 0, zoomTo = [0, 0, 1600, 900];
+  function els(s){ return typeof s === "string" ? [].slice.call(document.querySelectorAll(s)) : (s.length != null ? [].slice.call(s) : [s]); }
+  function ext(t){ end = Math.max(end, t); }
+  function svgEl(tag){ return document.createElementNS("http://www.w3.org/2000/svg", tag); }
+  function anim(t, sel, kf, dur, o){
+    dur = dur == null ? .8 : dur; o = o || {};
+    els(sel).forEach(function(el, i){
+      var start = t + (o.stagger || 0) * i;
+      var a = el.animate(kf, {duration: dur * 1000, delay: start * 1000, fill: "forwards", easing: o.easing || EASE});
+      a.pause(); anims.push(a); ext(start + dur);
+    });
+  }
+  function ease(p){ return p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; }
+  function clamp01(p){ return Math.max(0, Math.min(1, p)); }
+  var api = {
+    anim: anim,
+    show: function(t, s, d, o){ anim(t, s, [{opacity: 0}, {opacity: 1}], d == null ? .6 : d, o); },
+    hide: function(t, s, d, o){ anim(t, s, [{opacity: 1}, {opacity: 0}], d == null ? .5 : d, o); },
+    rise: function(t, s, d, o){ anim(t, s, [{opacity: 0, transform: "translateY(24px)"}, {opacity: 1, transform: "translateY(0)"}], d == null ? .7 : d, o); },
+    draw: function(t, s, d, o){ anim(t, s, [{strokeDashoffset: 1}, {strokeDashoffset: 0}], d == null ? 1.2 : d, o); },
+    move: function(t, s, a, b, d, o){ anim(t, s, [{transform: "translate(" + a[0] + "px," + a[1] + "px)"}, {transform: "translate(" + b[0] + "px," + b[1] + "px)"}], d == null ? 1 : d, o); },
+    pulse: function(t, s, d){ anim(t, s, [{opacity: 1}, {opacity: .25}, {opacity: 1}], d == null ? 1.2 : d, {easing: "ease-in-out"}); },
+    tween: function(t, dur, fn, key, linear){ tweens.push({t: t, dur: dur, fn: fn, key: key || tweens.length + ":", lin: !!linear}); ext(t + dur); },
+    count: function(t, sel, a, b, dur, dec){
+      els(sel).forEach(function(el){ api.tween(t, dur == null ? 1 : dur, function(p){ el.textContent = (a + (b - a) * p).toFixed(dec || 0); }, el); });
+    },
+    flow: function(t, sel, dur, o){
+      o = o || {};
+      var path = typeof sel === "string" ? document.querySelector(sel) : sel;
+      var svg = document.getElementById("scene"), L = path.getTotalLength(), n = o.n || 3, gap = o.gap == null ? .35 : o.gap;
+      for (var k = 0; k < n; k++) {
+        var c = svgEl("circle");
+        c.setAttribute("r", o.r || 9); c.setAttribute("fill", o.color || "#F4D345"); c.setAttribute("class", "packet");
+        c.setAttribute("cx", 0); c.setAttribute("cy", 0); c.setAttribute("opacity", 0);
+        svg.appendChild(c);
+        (function(c, start){
+          api.tween(start, dur, function(p){
+            var pt = path.getPointAtLength(clamp01(p) * L);
+            c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y);
+            c.setAttribute("opacity", p <= 0 || p >= 1 ? 0 : 1);
+          }, "pk" + (++pk), !!o.linear);
+        })(c, t + k * gap);
+      }
+    },
+    zoom: function(t, dur, vb){
+      // each zoom starts where the previous one ended; render() picks the last zoom that has started
+      var from = zoomTo.slice();
+      zooms.push({t: t, dur: dur, from: from, to: vb.slice()});
+      zoomTo = vb.slice(); ext(t + dur);
+    },
+    callout: function(t, ax, ay, bx, by, text, color){
+      var svg = document.getElementById("scene"), col = color || "#F4D345", g = svgEl("g");
+      g.setAttribute("class", "h");
+      var ln = svgEl("path");
+      ln.setAttribute("d", "M" + ax + " " + ay + " L" + bx + " " + by);
+      ln.setAttribute("class", "draw"); ln.setAttribute("pathLength", "1"); ln.setAttribute("fill", "none");
+      ln.setAttribute("stroke", col); ln.setAttribute("stroke-width", "2.5");
+      var dot = svgEl("circle");
+      dot.setAttribute("cx", ax); dot.setAttribute("cy", ay); dot.setAttribute("r", 7); dot.setAttribute("fill", col);
+      var tx = svgEl("text");
+      var right = bx >= ax;
+      tx.setAttribute("x", bx + (right ? 10 : -10)); tx.setAttribute("y", by + 9);
+      tx.setAttribute("text-anchor", right ? "start" : "end"); tx.setAttribute("font-size", 26);
+      tx.setAttribute("fill", "#ECEFF4"); tx.textContent = text;
+      g.appendChild(ln); g.appendChild(dot); g.appendChild(tx); svg.appendChild(g);
+      api.show(t, g, .4); api.draw(t + .1, ln, .6);
+    },
+    say: function(t, text){ caps.push({t: t, text: text}); ext(t + 2); },
+    lower: function(t, kicker, title, sub, dur){
+      var d = dur == null ? 4.5 : dur;
+      lowers.push({t: t, end: t + d, kicker: kicker || "", title: title || "", sub: sub || ""}); ext(t + d);
+    },
+    step: function(t, n, total, label){ steps.push({t: t, n: n, total: total, label: label}); },
+    source: function(t, text){ srcs.push({t: t, text: text}); },
+    chapter: function(t, title){ chaps.push({t: t, title: title}); },
+    hold: function(t){ ext(t); },                          // keep the last frame on screen until t
+    get end(){ return end; }, get now(){ return now; }
+  };
+
+  var scrub, timeEl, capEl, player, playBtn, chapBtns = [], railEl, railK, ltEl, ltK, ltT, ltS, srcEl;
+  function fmt(s){ s = Math.max(0, s); return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); }
+  function last_of(list, pred){ var hit = null; list.forEach(function(k){ if (pred(k)) hit = k; }); return hit; }
+  function render(){
+    anims.forEach(function(a){ a.currentTime = now * 1000; });
+    var seen = {};
+    tweens.forEach(function(tw){
+      if (now >= tw.t || !seen[tw.key]) {
+        var p = clamp01((now - tw.t) / tw.dur);
+        tw.fn(tw.lin ? p : ease(p));
+      }
+      seen[tw.key] = 1;
+    });
+    var c = ""; caps.forEach(function(k){ if (k.t <= now) c = k.text; });
+    if (capEl.textContent !== c) {
+      capEl.textContent = c;
+      if (c) { capEl.classList.remove("cap-in"); void capEl.offsetWidth; capEl.classList.add("cap-in"); }
+    }
+    var ci = -1; chaps.forEach(function(k, i){ if (k.t <= now + .01) ci = i; });
+    scrub.value = now; timeEl.textContent = fmt(now) + " / " + fmt(end) + (ci >= 0 ? " · " + chaps[ci].title : "");
+    player.classList.toggle("edge", !playing && (now <= .01 || now >= end - .01));
+    chapBtns.forEach(function(b, i){ b.classList.toggle("on", i === ci); });
+
+    var lw = last_of(lowers, function(k){ return k.t <= now && now < k.end; });
+    ltEl.classList.toggle("on", !!lw);
+    if (lw) { ltK.textContent = lw.kicker; ltT.textContent = lw.title; ltS.textContent = lw.sub; }
+
+    var st = last_of(steps, function(k){ return k.t <= now; });
+    railEl.classList.toggle("on", !!st);
+    if (st) { railK.textContent = st.n + " / " + st.total + "  " + st.label; railEl.style.setProperty("--p", st.n / st.total); }
+
+    var zm = last_of(zooms, function(k){ return k.t <= now; }), vb = [0, 0, 1600, 900];
+    if (zm) {
+      var zp = ease(clamp01((now - zm.t) / zm.dur));
+      vb = zm.from.map(function(a, i){ return a + (zm.to[i] - a) * zp; });
+    }
+    var svgRoot = document.getElementById("scene"), vbs = vb.join(" ");
+    if (svgRoot.getAttribute("viewBox") !== vbs) svgRoot.setAttribute("viewBox", vbs);
+
+    var sr = last_of(srcs, function(k){ return k.t <= now; });
+    srcEl.classList.toggle("on", !!sr);
+    if (sr && srcEl.textContent !== sr.text) srcEl.textContent = sr.text;
+  }
+  function setPlaying(p){
+    playing = p; last = null; player.classList.toggle("playing", p);
+    playBtn.innerHTML = p ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    document.getElementById("bigplay").innerHTML = now >= end - .01
+      ? '<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    if (!p) { try { history.replaceState(null, "", "#t=" + now.toFixed(1)); } catch (e) { /* file:// or sandboxed frame */ } }
+  }
+  function seek(t){ now = Math.max(0, Math.min(end, t)); dirty = true; }
+  function toggle(){ if (!playing && now >= end - .01) seek(0); setPlaying(!playing); }
+  function loop(ts){
+    if (playing) {
+      if (last != null) now = Math.min(end, now + (ts - last) / 1000 * rate);
+      last = ts; dirty = true;
+      if (now >= end) setPlaying(false);
+    }
+    if (dirty) { render(); dirty = false; }
+    requestAnimationFrame(loop);
+  }
+
+  api.start = function(){
+    end += .5;
+    tweens.sort(function(a, b){ return a.t - b.t; });
+    caps.sort(function(a, b){ return a.t - b.t; });
+    lowers.sort(function(a, b){ return a.t - b.t; });
+    steps.sort(function(a, b){ return a.t - b.t; });
+    srcs.sort(function(a, b){ return a.t - b.t; });
+    zooms.sort(function(a, b){ return a.t - b.t; });
+    player =document.getElementById("player"); scrub = document.getElementById("scrub");
+    timeEl = document.getElementById("time"); capEl = document.getElementById("caption"); playBtn = document.getElementById("play");
+    railEl = document.getElementById("rail"); railK = document.getElementById("railk");
+    ltEl = document.getElementById("lt"); ltK = document.getElementById("ltk"); ltT = document.getElementById("ltt"); ltS = document.getElementById("lts");
+    srcEl = document.getElementById("src");
+    scrub.max = end;
+    scrub.addEventListener("input", function(){ seek(parseFloat(scrub.value)); });
+    var ticks = document.getElementById("ticks"), chapWrap = document.getElementById("chapters");
+    chaps.forEach(function(k, i){
+      var b = document.createElement("button"); b.textContent = i + 1; b.title = k.title; b.setAttribute("aria-label", "Chapter " + (i + 1) + ": " + k.title);
+      b.addEventListener("click", function(){ seek(k.t); }); chapWrap.appendChild(b); chapBtns.push(b);
+      if (k.t > 0) { var m = document.createElement("i"); m.style.left = "calc(" + (k.t / end * 100) + "% - 1px)"; ticks.appendChild(m); }
+    });
+    playBtn.addEventListener("click", toggle);
+    document.getElementById("bigplay").addEventListener("click", toggle);
+    document.getElementById("scene").addEventListener("click", toggle);
+    var speeds = [1, 1.5, 2, .5], si = 0, sb = document.getElementById("speed");
+    sb.addEventListener("click", function(){ si = (si + 1) % speeds.length; rate = speeds[si]; sb.textContent = rate + "×"; });
+    var cc = document.getElementById("cc");
+    function ccToggle(){ var off = player.classList.toggle("nocc"); cc.setAttribute("aria-pressed", !off); }
+    cc.addEventListener("click", ccToggle);
+    function fsToggle(){ document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen && player.requestFullscreen(); }
+    document.getElementById("fs").addEventListener("click", fsToggle);
+    function chapterStep(d){
+      var ci = 0; chaps.forEach(function(k, i){ if (k.t <= now + .01) ci = i; });
+      var tgt = chaps[Math.max(0, Math.min(chaps.length - 1, ci + d))]; if (tgt) seek(tgt.t);
+    }
+    document.addEventListener("keydown", function(e){
+      if (e.target.tagName === "INPUT" && e.key !== " ") return;
+      var k = e.key;
+      if (k === " " || k === "k" || k === "K") { e.preventDefault(); toggle(); }
+      else if (k === "ArrowRight" || k === "l" || k === "L") { e.preventDefault(); seek(now + 5); }
+      else if (k === "ArrowLeft" || k === "j" || k === "J") { e.preventDefault(); seek(now - 5); }
+      else if (k === "PageDown" || k === "]") { e.preventDefault(); chapterStep(1); }
+      else if (k === "PageUp" || k === "[") { e.preventDefault(); chapterStep(-1); }
+      else if (k === "Home") seek(0); else if (k === "End") seek(end);
+      else if (k === "f" || k === "F") fsToggle(); else if (k === "c" || k === "C") ccToggle();
+      else if (k === ",") seek(now - 1 / 30); else if (k === ".") seek(now + 1 / 30);
+    });
+    var m = /t=([\d.]+)/.exec(location.hash);
+    seek(m ? parseFloat(m[1]) : 0); setPlaying(false);
+    requestAnimationFrame(loop);
+    // autoplay from the start, like a video; reduced motion waits for the viewer to press play
+    if (!m && !matchMedia("(prefers-reduced-motion:reduce)").matches) setTimeout(function(){ setPlaying(true); }, 600);
+  };
+  return api;
+})();
+</script>
+
+<script>
+/* ── SCRIPT: storyboard. Numbers: results/refnode_ablation_summary.json and the experiment protocol ── */
+(function(){
+  var g = document.getElementById("grid"), NS = "http://www.w3.org/2000/svg";
+  for (var x = 0; x <= 1600; x += 100) g.insertAdjacentHTML("beforeend", '<line x1="' + x + '" y1="0" x2="' + x + '" y2="900"/>');
+  for (var y = 0; y <= 900; y += 100) g.insertAdjacentHTML("beforeend", '<line x1="0" y1="' + y + '" x2="1600" y2="' + y + '"/>');
+  function $(id){ return document.getElementById(id); }
+  function mk(tag, attrs, text){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+  function el(parent, tag, attrs, text){ var e = mk(tag, attrs, text); (typeof parent === "string" ? $(parent) : parent).appendChild(e); return e; }
+
+  /* synthetic one-beat ECG (sum of Gaussians) and a piecewise-linear warp of its segments */
+  var K = [0, .20, .37, .43, .65, 1];            // knots: start, P, Q, S, T, end
+  function beat(t){
+    function gs(c, w, a){ return a * Math.exp(-Math.pow((t - c) / w, 2)); }
+    return gs(.20, .028, .16) + gs(.37, .010, -.12) + gs(.40, .011, 1) + gs(.43, .011, -.28) + gs(.65, .05, .3);
+  }
+  function knotsFor(f){                           // f = [PQ, QRS, ST] stretch factors; total rescaled to 1
+    var len = [K[1] - K[0], (K[2] - K[1]) * f[0], (K[3] - K[2]) * f[1], (K[4] - K[3]) * f[2], K[5] - K[4]], cum = [0];
+    len.forEach(function(l){ cum.push(cum[cum.length - 1] + l); });
+    var tot = cum[cum.length - 1]; return cum.map(function(c){ return c / tot; });
+  }
+  function src(t, wk){ for (var i = 0; i < 5; i++) if (t <= wk[i + 1]) return K[i] + (K[i + 1] - K[i]) * (t - wk[i]) / (wk[i + 1] - wk[i]); return 1; }
+  var X0 = 300, W = 900, H = 150;
+  function path(y0, f){ var wk = knotsFor(f), d = ""; for (var i = 0; i <= 320; i++){ var t = i / 320; d += (i ? "L" : "M") + (X0 + W * t).toFixed(1) + " " + (y0 - H * beat(src(t, wk))).toFixed(1); } return d; }
+  function rX(f){ var wk = knotsFor(f); return X0 + W * (wk[2] + (wk[3] - wk[2]) * .5); }
+  var Y1 = 330, Y2 = 610, ONE = [1, 1, 1];
+  var fidT = [.20, .37, .40, .43, .65], fidEls = [];
+  ["P", "Q", "R", "S", "T"].forEach(function(n, i){
+    var b = beat(fidT[i]);
+    fidEls.push([el("fid", "circle", {cx: 0, cy: Y2 - H * b, r: 8, fill: "#F4D345"}),
+                 el("fid", "text", {x: 0, y: Y2 - H * b + (b < 0 ? 40 : -16), "font-size": 24, "text-anchor": "middle", fill: "#F4D345"}, n)]);
+  });
+  function setWarp(f1, f2){
+    $("ecg1").setAttribute("d", path(Y1, f1)); $("ecg2").setAttribute("d", path(Y2, f2));
+    var a = rX(f1), b = rX(f2);
+    $("rLine1").setAttribute("x1", a); $("rLine1").setAttribute("x2", a);
+    $("rLine2").setAttribute("x1", b); $("rLine2").setAttribute("x2", b);
+    $("dtLabel").setAttribute("x", (a + b) / 2 + 30);
+    var wk = knotsFor(f2), pos = [wk[1], wk[2], (wk[2] + wk[3]) / 2, wk[3], wk[4]];
+    fidEls.forEach(function(p, i){ var xx = X0 + W * pos[i]; p[0].setAttribute("cx", xx); p[1].setAttribute("x", xx); });
+  }
+  setWarp(ONE, ONE);
+  function lerp(a, b, p){ return a.map(function(v, i){ return v + (b[i] - v) * p; }); }
+
+  /* leak cards: a small record icon */
+  function card(id, x, y, col){
+    var gg = el("leakCards", "g", {id: id, "class": "h"});
+    el(gg, "rect", {x: x, y: y, width: 70, height: 50, rx: 8, fill: col + "33", stroke: col, "stroke-width": 3});
+    el(gg, "path", {d: "M" + (x + 8) + " " + (y + 30) + " h14 l5 -14 l6 26 l5 -12 h22", fill: "none", stroke: col, "stroke-width": 2.5});
+  }
+  card("cA", 765, 170, "#ECEFF4");
+  [[300, 400], [420, 470], [560, 410]].forEach(function(p, i){ card("cTr" + i, p[0], p[1], "#ECEFF4"); });
+  [[960, 420], [1120, 470]].forEach(function(p, i){ card("cTe" + i, p[0], p[1], "#FC6255"); });
+  [[300, 400], [420, 470], [560, 410]].forEach(function(p, i){ card("gTr" + i, p[0], p[1], "#83C167"); });
+  card("gTe", 1080, 440, "#F4D345");
+
+  /* arms */
+  var ARMS = [["none", ["no augmentation"], "#8B93A7"], ["mild", ["scale, σ 0.01 noise,", "±2 % roll"], "#8B93A7"],
+              ["extras", ["shift ±50 ms, scale,", "0.5 Hz wander,", "20 dB noise"], "#58C4DD"],
+              ["refnode_orig", ["original warp", "+ extras"], "#FC6255"], ["refnode_corr", ["corrected warp", "+ extras"], "#83C167"]];
+  ARMS.forEach(function(a, i){
+    var x = 70 + i * 300, gg = el("arms", "g", {id: "arm" + i, "class": "h"});
+    el(gg, "rect", {x: x, y: 300, width: 270, height: 175, rx: 14, fill: a[2] + "1f", stroke: a[2], "stroke-width": 3});
+    el(gg, "text", {x: x + 135, y: 355, "font-size": 28, "font-weight": 700, "text-anchor": "middle", fill: a[2]}, a[0]);
+    a[1].forEach(function(w, k){ el(gg, "text", {x: x + 135, y: 398 + k * 28, "font-size": 21, "text-anchor": "middle", fill: "#ECEFF4"}, w); });
+  });
+
+  /* results: dot + SD whisker on an axis 0.85–0.92 (dots, not bars, because the axis does not start at 0) */
+  var RES = [["none", .8784, .0170, "#8B93A7"], ["mild", .8879, .0109, "#8B93A7"], ["extras", .8965, .0108, "#58C4DD"], ["refnode_orig", .8975, .0090, "#FC6255"], ["refnode_corr", .8987, .0054, "#83C167"]];
+  function yv(v){ return 700 - (v - .85) / .07 * 440; }
+  [.86, .88, .90, .92].forEach(function(v){
+    el("resAxis", "line", {x1: 260, x2: 1400, y1: yv(v), y2: yv(v), stroke: "rgba(255,255,255,.12)"});
+    el("resAxis", "text", {x: 240, y: yv(v) + 8, "font-size": 22, "text-anchor": "end", fill: "#8B93A7"}, v.toFixed(2));
+  });
+  RES.forEach(function(r, i){
+    var x = 360 + i * 240, gg = el("resDots", "g", {id: "rd" + i, "class": "h"});
+    el(gg, "line", {x1: x, x2: x, y1: yv(r[1] - r[2]), y2: yv(r[1] + r[2]), stroke: r[3], "stroke-width": 4});
+    el(gg, "circle", {cx: x, cy: yv(r[1]), r: 11, fill: r[3]});
+    el(gg, "text", {x: x, y: 745, "font-size": 22, "text-anchor": "middle", fill: "#ECEFF4"}, r[0]);
+    el(gg, "text", {x: x + 22, y: yv(r[1]) + 8, "font-size": 24, fill: r[3]}, r[1].toFixed(3));
+  });
+
+  /* why: QRS sampled at 100 Hz */
+  var QX = 420, QW = 760, QY = 560;
+  (function(){ var d = ""; for (var i = 0; i <= 200; i++){ var t = .33 + .14 * i / 200; d += (i ? "L" : "M") + (QX + QW * (i / 200)).toFixed(1) + " " + (QY - 300 * beat(t)).toFixed(1); } $("whyQrs").setAttribute("d", d);
+    for (var k = 0; k <= 14; k++){ var t = .33 + .01 * k; var xx = QX + QW * (t - .33) / .14; el("whySamples", "circle", {cx: xx, cy: QY - 300 * beat(t), r: 8, fill: "#F4D345"}); el("whySamples", "line", {x1: xx, x2: xx, y1: 625, y2: 645, stroke: "#8B93A7", "stroke-width": 2}); }
+    el("whySamples", "text", {x: QX + QW / 2, y: 680, "font-size": 24, "text-anchor": "middle", fill: "#8B93A7"}, "one dot = one sample = 10 ms");
+  })();
+  var SAMPLE = QW * .01 / .14;
+  $("whyWarpBar").setAttribute("x", 520); $("whyWarpBar").setAttribute("y", 705);
+  $("whyWarpT").setAttribute("x", 520 + 10 * SAMPLE + 20); $("whyWarpT").setAttribute("y", 726);
+  $("whyShiftBar").setAttribute("x", 520); $("whyShiftBar").setAttribute("y", 745);
+  $("whyShiftT").setAttribute("x", 520 + 10 * SAMPLE + 20); $("whyShiftT").setAttribute("y", 766);
+
+  /* ── storyboard ── */
+  X.chapter(0, "The question");
+  X.step(0.3, 1, 7, "Question");
+  X.lower(0.4, "Master's thesis · ECG", "Reference-node augmentation", "A controlled, leakage-free test with 5 seeds", 4.5);
+  X.rise(0.8, "#qTitle", .8);
+  X.say(1.0, "The thesis method: augment 12-lead ECGs with reference nodes. Does it help?");
+  X.show(4.6, "#qAxis, #qL", .5);
+  X.tween(5.0, 1.0, function(p){ $("qBar0").setAttribute("height", 21 * p); $("qBar0").setAttribute("y", 660 - 21 * p); }, "qb0");
+  X.show(5.6, "#qV0", .4);
+  X.say(5.0, "In the old pipeline, switching augmentation on raised macro-F1 from 0.07…");
+  X.tween(7.0, 1.4, function(p){ $("qBar1").setAttribute("height", 391 * p); $("qBar1").setAttribute("y", 660 - 391 * p); }, "qb1");
+  X.show(8.2, "#qV1", .4);
+  X.say(7.6, "…to 0.97. No honest augmentation does that.");
+  X.rise(10.0, "#qStamp", .6);
+  X.say(10.0, "Those results are withdrawn: the jump came from data leakage.");
+  X.source(10.0, "Source: TURKWAI 2026 paper; leakage audit in the IEEE submission");
+
+  X.chapter(13.5, "The leak");
+  X.step(13.5, 2, 7, "Leak");
+  X.hide(13.5, "#qTitle, #qAxis, #qBar0, #qBar1, #qV0, #qV1, #qL, #qStamp", .5);
+  X.show(14.0, "#boxTrain, #boxTest", .6);
+  X.show(14.6, "#cA", .5);
+  X.say(14.2, "Take one recording.");
+  X.show(15.8, "#cTr0, #cTr1, #cTr2, #cTe0, #cTe1", .4, {stagger: .25});
+  X.say(15.8, "Old order: make augmented copies first, then split at random…");
+  X.show(17.6, "#leakBad", .5); X.pulse(17.8, "#cTe0, #cTe1", 1.4);
+  X.say(17.6, "…so near-copies of every test record were also in training. The model memorised them.");
+  X.hide(21.0, "#cTr0, #cTr1, #cTr2, #cTe0, #cTe1, #leakBad, #cA", .5);
+  X.show(21.6, "#gTe", .5); X.show(22.2, "#gTr0, #gTr1, #gTr2", .4, {stagger: .25}); X.show(22.4, "#leakGood", .5);
+  X.say(21.6, "Fixed order: split by record first; augment only training draws, freshly each epoch.");
+  X.source(21.6, "Source: RefNode_Experiment_Protocol.md");
+
+  X.chapter(26.5, "Original warp");
+  X.step(26.5, 3, 7, "Warp");
+  X.hide(26.5, "#boxTrain, #boxTest, #gTe, #gTr0, #gTr1, #gTr2, #leakGood", .5);
+  X.show(27.0, "#lead1, #lead2, #ecg1, #ecg2", .6);
+  X.say(27.0, "Two leads of the same heartbeat.");
+  X.show(28.6, "#fid", .5);
+  X.say(28.6, "A detector finds the fiducial points P, Q, R, S, T. Between them the signal is stretched.");
+  X.show(31.0, "#rLine1, #rLine2", .4);
+  X.tween(31.4, 2.4, function(p){ setWarp(lerp(ONE, [1.45, 1.30, 1.04], p), lerp(ONE, [.92, 1.08, 1.03], p)); }, "warp");
+  X.say(31.4, "The original detects points in each lead separately, so each lead is warped differently…");
+  X.show(33.6, "#dtLabel", .4); X.show(34.0, "#origFacts", .6);
+  X.say(34.4, "…and R peaks drift apart between leads. QRS only gets longer, and the output never changes.");
+  X.source(34.4, "Source: probe of files/augmentation.py on 200 Chapman records");
+
+  X.chapter(40.0, "Corrected warp");
+  X.step(40.0, 4, 7, "Fix");
+  X.hide(40.0, "#origFacts, #dtLabel", .4);
+  X.tween(40.0, 1.0, function(p){ setWarp(lerp([1.45, 1.30, 1.04], ONE, p), lerp([.92, 1.08, 1.03], ONE, p)); }, "warp");
+  X.show(40.8, "#corrFacts", .6);
+  X.say(40.8, "Corrected: detect once on lead II and apply one shared warp to all 12 leads.");
+  var draws = [[1.03, 1.07, .97], [.97, .93, 1.04], [1.01, 1.06, .96], ONE];
+  draws.forEach(function(d, i){ var prev = i ? draws[i - 1] : ONE;
+    X.tween(43.5 + i * 1.6, 1.2, function(p){ var f = lerp(prev, d, p); setWarp(f, f); }, "warp"); });
+  X.say(43.5, "Every draw is a new random stretch, symmetric around 1, and the R peaks stay aligned.");
+  X.source(43.5, "Source: training/reference_node_aug.py");
+
+  X.chapter(50.5, "Five arms");
+  X.step(50.5, 5, 7, "Design");
+  X.hide(50.5, "#lead1, #lead2, #ecg1, #ecg2, #fid, #rLine1, #rLine2, #corrFacts", .5);
+  X.show(51.0, "#arm0, #arm1, #arm2, #arm3, #arm4", .5, {stagger: .45});
+  X.say(51.0, "Five training regimes, identical except for augmentation.");
+  X.draw(54.2, "#isoArrow, #isoArrow2", 1.0); X.show(54.8, "#isoText", .5);
+  X.say(54.2, "Both node arms are extras plus one node step, so 'node arm minus extras' isolates the method.");
+  X.show(58.0, "#seedsText", .6);
+  X.say(58.0, "Each arm trained with 5 seeds; tested in-domain and zero-shot on another hospital's data.");
+  X.source(58.0, "Source: experiment protocol, decision rule fixed before the runs");
+
+  X.chapter(62.5, "Result");
+  X.step(62.5, 6, 7, "Result");
+  X.hide(62.5, "#arm0, #arm1, #arm2, #arm3, #arm4, #isoText, #seedsText", .5);
+  X.hide(62.5, "#isoArrow, #isoArrow2", .5);
+  X.show(63.0, "#resTitle, #resAxis", .6);
+  X.say(63.0, "Zero-shot macro-AUROC on PTB-XL. Each dot is the mean over 5 seeds; the bar is ± 1 SD.");
+  X.show(64.6, "#rd0, #rd1, #rd2, #rd3, #rd4", .5, {stagger: .5});
+  X.say(66.5, "Every augmented arm beats no augmentation by about 0.01–0.02…");
+  X.show(69.0, "#resBracket", .6);
+  X.say(69.0, "…but the node step adds only +0.001 and +0.002 over extras: significant in 0 and 2 of 5 seeds.");
+  X.show(73.0, "#resVerdict", .6); X.pulse(73.5, "#rd2, #rd3, #rd4", 1.4);
+  X.say(73.0, "In-domain is the same story: Chapman macro-F1 0.712 (extras), 0.714 (original), 0.711 (corrected).");
+  X.source(73.0, "Source: results/refnode_ablation_summary.json");
+
+  X.chapter(78.5, "Why so small?");
+  X.step(78.5, 7, 7, "Why");
+  X.hide(78.5, "#resTitle, #resAxis, #resBracket, #resVerdict, #rd0, #rd1, #rd2, #rd3, #rd4", .5);
+  X.show(79.0, "#whyTitle, #whyQrs", .6); X.show(80.0, "#whySamples", .6);
+  X.say(79.0, "At 100 Hz the model sees a QRS complex as about nine samples, one every 10 ms.");
+  X.show(83.0, "#whyWarp", .5);
+  X.tween(83.0, .8, function(p){ $("whyWarpBar").setAttribute("width", 1.4 * SAMPLE * p); }, "ww");
+  X.say(83.0, "A ±8 % QRS stretch moves things by less than one sample.");
+  X.show(86.0, "#whyShift", .5);
+  X.tween(86.0, .8, function(p){ $("whyShiftBar").setAttribute("width", 10 * SAMPLE * p); }, "ws");
+  X.say(86.0, "The ±50 ms shift in every arm moves the whole beat by five samples, drowning the warp out. A hypothesis, not yet tested.");
+
+  X.chapter(91.5, "Recap");
+  X.hide(91.5, "#whyTitle, #whyQrs, #whySamples, #whyWarp, #whyShift", .5);
+  X.show(92.0, "#rc0", .5);
+  X.rise(92.8, "#rc1", .6); X.rise(94.6, "#rc2", .6); X.rise(96.4, "#rc3", .6); X.rise(98.2, "#rc4", .6);
+  X.say(92.8, "Leakage made the method look powerful; a fair test shows no detectable benefit at this strength.");
+  X.hold(104);
+  X.start();
+})();
+</script>
+</body>
+</html>

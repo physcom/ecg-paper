@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECG pipeline audit: from 97 % to honest numbers</title>
+<style>
+  /* 3Blue1Brown look with a news-desk layer on top: near-black stage, Manim colours, serif-italic
+     maths, a step rail, lower-third titles and a source line. Always dark. */
+  :root{
+    --bg:#0B0D12; --bg-2:#12151D; --ink:#ECEFF4; --muted:#8B93A7; --faint:rgba(255,255,255,.08);
+    --blue:#58C4DD; --yellow:#F4D345; --green:#83C167; --red:#FC6255; --teal:#5CD0B3; --purple:#9A72AC; --gold:#E1A158;
+    --sans:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    --mono:"Cascadia Code","JetBrains Mono","SF Mono",ui-monospace,Consolas,monospace;
+    --math:"Cambria Math","STIX Two Math","Latin Modern Math","Cambria","Times New Roman",serif;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+  .player{position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+  .screen{position:relative;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);min-height:0;padding:10px;
+    background:radial-gradient(90% 70% at 50% 40%,var(--bg-2),var(--bg) 70%)}
+  .scene{width:min(100%,calc((100vh - 130px) * 16 / 9));aspect-ratio:16/9;height:auto;display:block}
+
+  /* scene marks — base state is the state BEFORE the element's first animation */
+  .scene text{font-family:var(--sans)}
+  .scene text:not([fill]){fill:var(--ink)}                          /* a fill="" attribute must win */
+  .m{font-family:var(--math) !important;font-style:italic}          /* maths: <text class="m"> */
+  .m .up{font-style:normal}                                         /* upright digits/operators */
+  .cap-title{font-size:54px;font-weight:700;letter-spacing:-.5px}
+  .h{opacity:0}                                                     /* hidden until show() */
+  .draw{fill:none;stroke-dasharray:1;stroke-dashoffset:1}           /* needs pathLength="1" */
+  .axis{stroke:var(--muted);stroke-width:2}
+  .grid line{stroke:var(--faint);stroke-width:1}
+  .c-blue{fill:var(--blue)} .c-yellow{fill:var(--yellow)} .c-green{fill:var(--green)} .c-red{fill:var(--red)} .c-teal{fill:var(--teal)}
+  .s-blue{stroke:var(--blue)} .s-yellow{stroke:var(--yellow)} .s-green{stroke:var(--green)} .s-red{stroke:var(--red)}
+  .packet{filter:drop-shadow(0 0 5px currentColor)}
+
+  /* captions: one line under the picture, like subtitles; each new line slides up */
+  .caption{position:absolute;left:50%;bottom:clamp(12px,3.5vh,34px);transform:translateX(-50%);width:min(92%,980px);text-align:center;
+    font-size:clamp(14px,1.9vw,21px);line-height:1.45;color:var(--ink);text-shadow:0 2px 12px #000;pointer-events:none}
+  .caption.cap-in{animation:capIn .5s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes capIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+  .nocc .caption{display:none}
+
+  /* news-desk layer: step rail (top left), lower third (under it), source line (bottom left) */
+  .rail{position:absolute;left:clamp(10px,2.4vw,34px);top:clamp(10px,2.2vh,22px);display:flex;align-items:center;gap:12px;
+    font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);opacity:0;transition:opacity .35s;pointer-events:none}
+  .rail.on{opacity:1}
+  .rail .bar{display:block;width:clamp(70px,9vw,130px);height:3px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden}
+  .rail .bar::after{content:"";display:block;height:100%;background:var(--blue);transform-origin:left;transform:scaleX(var(--p,0));
+    transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+  .lt{position:absolute;left:clamp(10px,2.4vw,34px);top:clamp(40px,7.5vh,74px);max-width:min(46%,520px);padding:10px 14px 10px 16px;
+    border-left:4px solid var(--yellow);background:rgba(7,9,13,.74);opacity:0;transform:translateX(-16px);
+    transition:opacity .4s ease,transform .5s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+  .lt.on{opacity:1;transform:none}
+  .lt-k{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--yellow)}
+  .lt-t{font:700 clamp(15px,1.8vw,22px)/1.25 var(--sans);margin-top:3px}
+  .lt-s{font:400 clamp(12px,1.3vw,15px)/1.4 var(--sans);color:var(--muted);margin-top:3px}
+  .src{position:absolute;left:clamp(10px,2.4vw,34px);bottom:clamp(8px,1.6vh,14px);font:500 11px var(--mono);color:var(--muted);
+    opacity:0;transition:opacity .35s;pointer-events:none;max-width:40%}
+  .src.on{opacity:.9}
+
+  .bigplay{position:absolute;inset:0;margin:auto;width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.4);
+    background:rgba(11,13,18,.55);color:var(--ink);cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(6px);
+    transition:transform .2s,opacity .3s}
+  .bigplay:hover{transform:scale(1.06)} .bigplay svg{width:36px;height:36px;fill:currentColor}
+  .player:not(.edge) .bigplay{opacity:0;pointer-events:none}       /* only at the start and the end */
+
+  /* controls */
+  .bar{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto auto auto;align-items:center;gap:12px;
+    padding:10px clamp(12px,3vw,32px) 12px;background:#07090D;border-top:1px solid var(--faint)}
+  .bar button{height:34px;min-width:34px;padding:0 10px;border-radius:8px;border:1px solid var(--faint);background:#11141B;color:var(--ink);
+    cursor:pointer;font:600 12px var(--mono);display:grid;place-items:center}
+  .bar button:hover{border-color:var(--blue)} .bar button[aria-pressed="true"]{color:var(--yellow)}
+  .bar svg{width:16px;height:16px;fill:currentColor}
+  .time{font:12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .scrub{position:relative;height:30px;display:flex;align-items:center}
+  .scrub input{width:100%;margin:0;accent-color:var(--blue);cursor:pointer;position:relative;z-index:1}
+  .ticks{position:absolute;left:0;right:0;top:50%;height:0;pointer-events:none}
+  .ticks i{position:absolute;top:-7px;width:2px;height:14px;background:var(--yellow);opacity:.7;border-radius:1px}
+  .chapters{display:flex;gap:6px;overflow-x:auto;max-width:42vw;scrollbar-width:none}
+  .chapters button{white-space:nowrap;font-weight:500}
+  .chapters button.on{border-color:var(--yellow);color:var(--yellow)}
+  :focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+  @media (max-width:760px){
+    .bar{grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px}
+    .time{font-size:11px}
+    .chapters,#speed{display:none}
+    .lt{max-width:70%}
+    .src{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .caption.cap-in,.lt,.rail,.src{animation:none;transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="player" id="player">
+  <div class="screen">
+    <!-- ── SCENE: everything is drawn in this 1600×900 SVG. Rewrite per explainer. ──
+         Rules: elements that appear later carry class "h"; paths that draw on carry class
+         "draw" + pathLength="1". Never put a transform="" attribute on an element you animate
+         with move()/rise() — wrap it in a <g transform> and animate the child.            -->
+    <svg class="scene" id="scene" viewBox="0 0 1600 900" role="img" aria-label="ECG pipeline audit: from 97 % to honest numbers">
+      <g class="grid" id="grid"></g>
+      <g id="audit">
+        <text id="aTitle" class="h" x="800" y="190" font-size="50" font-weight="700" text-anchor="middle">Why “97 % accuracy” was not real</text>
+        <g id="d1" class="h"><rect x="120" y="300" width="430" height="250" rx="16" fill="#FC625518" stroke="#FC6255" stroke-width="3"/>
+          <text x="335" y="355" font-size="30" font-weight="700" text-anchor="middle" fill="#FC6255">1 · leakage</text>
+          <text x="335" y="410" font-size="23" text-anchor="middle">augmentation ran before</text>
+          <text x="335" y="442" font-size="23" text-anchor="middle">train_test_split → near-copies</text>
+          <text x="335" y="474" font-size="23" text-anchor="middle">of test records in training</text></g>
+        <g id="d2" class="h"><rect x="585" y="300" width="430" height="250" rx="16" fill="#FC625518" stroke="#FC6255" stroke-width="3"/>
+          <text x="800" y="355" font-size="30" font-weight="700" text-anchor="middle" fill="#FC6255">2 · wrong labels</text>
+          <text x="800" y="410" font-size="23" text-anchor="middle">a hand-written SNOMED CT map</text>
+          <text x="800" y="442" font-size="23" text-anchor="middle">gave several codes the wrong</text>
+          <text x="800" y="474" font-size="23" text-anchor="middle">diagnosis</text></g>
+        <g id="d3" class="h"><rect x="1050" y="300" width="430" height="250" rx="16" fill="#FC625518" stroke="#FC6255" stroke-width="3"/>
+          <text x="1265" y="355" font-size="30" font-weight="700" text-anchor="middle" fill="#FC6255">3 · forced labels</text>
+          <text x="1265" y="410" font-size="23" text-anchor="middle">about half the records carry</text>
+          <text x="1265" y="442" font-size="23" text-anchor="middle">several findings, but each was</text>
+          <text x="1265" y="474" font-size="23" text-anchor="middle">forced into one softmax label</text></g>
+      </g>
+      <g id="labels">
+        <text id="lHead" class="h" x="800" y="180" font-size="34" text-anchor="middle">What the old map said a SNOMED code meant</text>
+        <g id="lRows"></g>
+        <text id="lFix" class="h" x="800" y="700" font-size="30" text-anchor="middle" fill="#83C167">fix: the official PhysioNet/CinC 2021 SNOMED → diagnosis map</text>
+      </g>
+      <g id="flow">
+        <text id="fHead" class="h" x="800" y="160" font-size="34" text-anchor="middle">From 45,152 recordings to the training set</text>
+        <g id="fBars"></g>
+      </g>
+      <g id="prep">
+        <text id="pHead" class="h" x="800" y="160" font-size="34" text-anchor="middle">One preprocessing function for both corpora</text>
+        <path id="pRaw" class="h" fill="none" stroke="#8B93A7" stroke-width="2.5" d=""/>
+        <path id="pClean" class="h" fill="none" stroke="#58C4DD" stroke-width="3.5" d=""/>
+        <g id="pDots" class="h"></g>
+        <g id="pSteps"></g>
+      </g>
+      <g id="model">
+        <text id="mHead" class="h" x="800" y="160" font-size="34" text-anchor="middle">ECGCNN: a compact 1-D residual network</text>
+        <g id="mBlocks"></g>
+        <text id="mParams" class="h" x="800" y="610" font-size="30" text-anchor="middle" fill="#F4D345">3,721,291 parameters</text>
+        <text id="mTrain" class="h" x="800" y="670" font-size="24" text-anchor="middle" fill="#ECEFF4">AdamW (lr 0.001, weight decay 0.01) · batch 128 · class weights · label smoothing 0.1 · early stop on validation macro-F1</text>
+      </g>
+      <g id="shift">
+        <text id="sHead" class="h" x="800" y="150" font-size="32" text-anchor="middle">Honest numbers: 11 shared diagnoses, mean ± SD over 5 seeds</text>
+        <g id="sAxis" class="h"></g>
+        <g id="sDots"></g>
+        <g id="sGap" class="h"><path d="M545 0 V0" id="sGapPath" fill="none" stroke="#FC6255" stroke-width="3" stroke-dasharray="6 6"/>
+          <text id="sGapT" x="0" y="0" font-size="25" fill="#FC6255">−0.062 AUROC · −0.215 macro-F1</text></g>
+      </g>
+      <g id="recap">
+        <text id="rc0" class="h" x="800" y="230" font-size="44" font-weight="700" text-anchor="middle">Recap</text>
+        <text id="rc1" class="h" x="800" y="340" font-size="30" text-anchor="middle">Three defects: leakage, wrong label names, forced single labels.</text>
+        <text id="rc2" class="h" x="800" y="420" font-size="30" text-anchor="middle">Fixed order: dedup → split by record → augment training draws only.</text>
+        <text id="rc3" class="h" x="800" y="500" font-size="30" text-anchor="middle">Honest in-domain macro-AUROC 0.950; another hospital, zero-shot: 0.888.</text>
+        <text id="rc4" class="h" x="800" y="580" font-size="30" text-anchor="middle" fill="#F4D345">Every later experiment runs on this corrected pipeline.</text>
+      </g>
+      <g id="layer"></g>
+    </svg>
+    <div class="rail" id="rail"><span id="railk"></span><span class="bar"></span></div>
+    <div class="lt" id="lt" aria-live="polite"><div class="lt-k" id="ltk"></div><div class="lt-t" id="ltt"></div><div class="lt-s" id="lts"></div></div>
+    <div class="caption" id="caption" aria-live="polite"></div>
+    <div class="src" id="src"></div>
+    <button class="bigplay" id="bigplay" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+
+  <div class="bar">
+    <button id="play" aria-label="Play (Space)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+    <span class="time" id="time">0:00 / 0:00</span>
+    <div class="scrub"><div class="ticks" id="ticks"></div><input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="Seek"></div>
+    <div class="chapters" id="chapters"></div>
+    <button id="speed" aria-label="Playback speed">1×</button>
+    <button id="cc" aria-label="Captions (C)" aria-pressed="true">CC</button>
+    <button id="fs" aria-label="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zm10-5h6v5h-2V6h-3zM6 15v3h3v2H4v-5zm12 3v-3h2v5h-5v-2z"/></svg></button>
+  </div>
+</div>
+
+<script>
+/* ── ENGINE: a scrubbable timeline. Every animation is a pure function of the clock, so
+   pause, seek, rewind and speed all work. Times are in SECONDS.
+
+     show(t, sel, dur)            fade in            hide(t, sel, dur)   fade out
+     rise(t, sel, dur)            fade in + slide up draw(t, sel, dur)   stroke draws on
+     move(t, sel, [x0,y0], [x1,y1], dur)            translate (px = SVG units)
+     anim(t, sel, keyframes, dur, {stagger, easing}) any Web Animations keyframes
+     pulse(t, sel, dur)           a brief dip in opacity, to point at something already on screen
+     tween(t, dur, fn(p), key, linear)              per-frame JS; linear=true skips the easing
+     count(t, sel, from, to, dur, decimals)         number roll on a <tspan>/<text>
+     flow(t, pathSel, dur, {n, gap, r, color, linear})  packets travel along a path
+     zoom(t, dur, [x, y, w, h])   camera move: animate the viewBox (calls in time order)
+     callout(t, ax, ay, bx, by, text, color)        leader line from a point to a label (build time)
+     say(t, text)                 caption from t on (slides up on each change)
+     lower(t, kicker, title, sub, dur)              lower-third title card for dur seconds
+     step(t, n, total, label)     step rail at the top left; the last step reached stays on
+     source(t, text)              source line at the bottom left; the last one reached stays on
+     chapter(t, title)            seekable marker       hold(t)  keep the last frame until t
+   `sel` is a CSS selector, an element, or a list.                                       */
+const X = (function(){
+  var EASE = "cubic-bezier(.65,0,.35,1)";   // Manim's smooth
+  var anims = [], tweens = [], caps = [], chaps = [], lowers = [], steps = [], srcs = [], zooms = [];
+  var end = 0, now = 0, playing = false, rate = 1, last = null, dirty = true, pk = 0, zoomTo = [0, 0, 1600, 900];
+  function els(s){ return typeof s === "string" ? [].slice.call(document.querySelectorAll(s)) : (s.length != null ? [].slice.call(s) : [s]); }
+  function ext(t){ end = Math.max(end, t); }
+  function svgEl(tag){ return document.createElementNS("http://www.w3.org/2000/svg", tag); }
+  function anim(t, sel, kf, dur, o){
+    dur = dur == null ? .8 : dur; o = o || {};
+    els(sel).forEach(function(el, i){
+      var start = t + (o.stagger || 0) * i;
+      var a = el.animate(kf, {duration: dur * 1000, delay: start * 1000, fill: "forwards", easing: o.easing || EASE});
+      a.pause(); anims.push(a); ext(start + dur);
+    });
+  }
+  function ease(p){ return p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; }
+  function clamp01(p){ return Math.max(0, Math.min(1, p)); }
+  var api = {
+    anim: anim,
+    show: function(t, s, d, o){ anim(t, s, [{opacity: 0}, {opacity: 1}], d == null ? .6 : d, o); },
+    hide: function(t, s, d, o){ anim(t, s, [{opacity: 1}, {opacity: 0}], d == null ? .5 : d, o); },
+    rise: function(t, s, d, o){ anim(t, s, [{opacity: 0, transform: "translateY(24px)"}, {opacity: 1, transform: "translateY(0)"}], d == null ? .7 : d, o); },
+    draw: function(t, s, d, o){ anim(t, s, [{strokeDashoffset: 1}, {strokeDashoffset: 0}], d == null ? 1.2 : d, o); },
+    move: function(t, s, a, b, d, o){ anim(t, s, [{transform: "translate(" + a[0] + "px," + a[1] + "px)"}, {transform: "translate(" + b[0] + "px," + b[1] + "px)"}], d == null ? 1 : d, o); },
+    pulse: function(t, s, d){ anim(t, s, [{opacity: 1}, {opacity: .25}, {opacity: 1}], d == null ? 1.2 : d, {easing: "ease-in-out"}); },
+    tween: function(t, dur, fn, key, linear){ tweens.push({t: t, dur: dur, fn: fn, key: key || tweens.length + ":", lin: !!linear}); ext(t + dur); },
+    count: function(t, sel, a, b, dur, dec){
+      els(sel).forEach(function(el){ api.tween(t, dur == null ? 1 : dur, function(p){ el.textContent = (a + (b - a) * p).toFixed(dec || 0); }, el); });
+    },
+    flow: function(t, sel, dur, o){
+      o = o || {};
+      var path = typeof sel === "string" ? document.querySelector(sel) : sel;
+      var svg = document.getElementById("scene"), L = path.getTotalLength(), n = o.n || 3, gap = o.gap == null ? .35 : o.gap;
+      for (var k = 0; k < n; k++) {
+        var c = svgEl("circle");
+        c.setAttribute("r", o.r || 9); c.setAttribute("fill", o.color || "#F4D345"); c.setAttribute("class", "packet");
+        c.setAttribute("cx", 0); c.setAttribute("cy", 0); c.setAttribute("opacity", 0);
+        svg.appendChild(c);
+        (function(c, start){
+          api.tween(start, dur, function(p){
+            var pt = path.getPointAtLength(clamp01(p) * L);
+            c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y);
+            c.setAttribute("opacity", p <= 0 || p >= 1 ? 0 : 1);
+          }, "pk" + (++pk), !!o.linear);
+        })(c, t + k * gap);
+      }
+    },
+    zoom: function(t, dur, vb){
+      // each zoom starts where the previous one ended; render() picks the last zoom that has started
+      var from = zoomTo.slice();
+      zooms.push({t: t, dur: dur, from: from, to: vb.slice()});
+      zoomTo = vb.slice(); ext(t + dur);
+    },
+    callout: function(t, ax, ay, bx, by, text, color){
+      var svg = document.getElementById("scene"), col = color || "#F4D345", g = svgEl("g");
+      g.setAttribute("class", "h");
+      var ln = svgEl("path");
+      ln.setAttribute("d", "M" + ax + " " + ay + " L" + bx + " " + by);
+      ln.setAttribute("class", "draw"); ln.setAttribute("pathLength", "1"); ln.setAttribute("fill", "none");
+      ln.setAttribute("stroke", col); ln.setAttribute("stroke-width", "2.5");
+      var dot = svgEl("circle");
+      dot.setAttribute("cx", ax); dot.setAttribute("cy", ay); dot.setAttribute("r", 7); dot.setAttribute("fill", col);
+      var tx = svgEl("text");
+      var right = bx >= ax;
+      tx.setAttribute("x", bx + (right ? 10 : -10)); tx.setAttribute("y", by + 9);
+      tx.setAttribute("text-anchor", right ? "start" : "end"); tx.setAttribute("font-size", 26);
+      tx.setAttribute("fill", "#ECEFF4"); tx.textContent = text;
+      g.appendChild(ln); g.appendChild(dot); g.appendChild(tx); svg.appendChild(g);
+      api.show(t, g, .4); api.draw(t + .1, ln, .6);
+    },
+    say: function(t, text){ caps.push({t: t, text: text}); ext(t + 2); },
+    lower: function(t, kicker, title, sub, dur){
+      var d = dur == null ? 4.5 : dur;
+      lowers.push({t: t, end: t + d, kicker: kicker || "", title: title || "", sub: sub || ""}); ext(t + d);
+    },
+    step: function(t, n, total, label){ steps.push({t: t, n: n, total: total, label: label}); },
+    source: function(t, text){ srcs.push({t: t, text: text}); },
+    chapter: function(t, title){ chaps.push({t: t, title: title}); },
+    hold: function(t){ ext(t); },                          // keep the last frame on screen until t
+    get end(){ return end; }, get now(){ return now; }
+  };
+
+  var scrub, timeEl, capEl, player, playBtn, chapBtns = [], railEl, railK, ltEl, ltK, ltT, ltS, srcEl;
+  function fmt(s){ s = Math.max(0, s); return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); }
+  function last_of(list, pred){ var hit = null; list.forEach(function(k){ if (pred(k)) hit = k; }); return hit; }
+  function render(){
+    anims.forEach(function(a){ a.currentTime = now * 1000; });
+    var seen = {};
+    tweens.forEach(function(tw){
+      if (now >= tw.t || !seen[tw.key]) {
+        var p = clamp01((now - tw.t) / tw.dur);
+        tw.fn(tw.lin ? p : ease(p));
+      }
+      seen[tw.key] = 1;
+    });
+    var c = ""; caps.forEach(function(k){ if (k.t <= now) c = k.text; });
+    if (capEl.textContent !== c) {
+      capEl.textContent = c;
+      if (c) { capEl.classList.remove("cap-in"); void capEl.offsetWidth; capEl.classList.add("cap-in"); }
+    }
+    var ci = -1; chaps.forEach(function(k, i){ if (k.t <= now + .01) ci = i; });
+    scrub.value = now; timeEl.textContent = fmt(now) + " / " + fmt(end) + (ci >= 0 ? " · " + chaps[ci].title : "");
+    player.classList.toggle("edge", !playing && (now <= .01 || now >= end - .01));
+    chapBtns.forEach(function(b, i){ b.classList.toggle("on", i === ci); });
+
+    var lw = last_of(lowers, function(k){ return k.t <= now && now < k.end; });
+    ltEl.classList.toggle("on", !!lw);
+    if (lw) { ltK.textContent = lw.kicker; ltT.textContent = lw.title; ltS.textContent = lw.sub; }
+
+    var st = last_of(steps, function(k){ return k.t <= now; });
+    railEl.classList.toggle("on", !!st);
+    if (st) { railK.textContent = st.n + " / " + st.total + "  " + st.label; railEl.style.setProperty("--p", st.n / st.total); }
+
+    var zm = last_of(zooms, function(k){ return k.t <= now; }), vb = [0, 0, 1600, 900];
+    if (zm) {
+      var zp = ease(clamp01((now - zm.t) / zm.dur));
+      vb = zm.from.map(function(a, i){ return a + (zm.to[i] - a) * zp; });
+    }
+    var svgRoot = document.getElementById("scene"), vbs = vb.join(" ");
+    if (svgRoot.getAttribute("viewBox") !== vbs) svgRoot.setAttribute("viewBox", vbs);
+
+    var sr = last_of(srcs, function(k){ return k.t <= now; });
+    srcEl.classList.toggle("on", !!sr);
+    if (sr && srcEl.textContent !== sr.text) srcEl.textContent = sr.text;
+  }
+  function setPlaying(p){
+    playing = p; last = null; player.classList.toggle("playing", p);
+    playBtn.innerHTML = p ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    document.getElementById("bigplay").innerHTML = now >= end - .01
+      ? '<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    if (!p) { try { history.replaceState(null, "", "#t=" + now.toFixed(1)); } catch (e) { /* file:// or sandboxed frame */ } }
+  }
+  function seek(t){ now = Math.max(0, Math.min(end, t)); dirty = true; }
+  function toggle(){ if (!playing && now >= end - .01) seek(0); setPlaying(!playing); }
+  function loop(ts){
+    if (playing) {
+      if (last != null) now = Math.min(end, now + (ts - last) / 1000 * rate);
+      last = ts; dirty = true;
+      if (now >= end) setPlaying(false);
+    }
+    if (dirty) { render(); dirty = false; }
+    requestAnimationFrame(loop);
+  }
+
+  api.start = function(){
+    end += .5;
+    tweens.sort(function(a, b){ return a.t - b.t; });
+    caps.sort(function(a, b){ return a.t - b.t; });
+    lowers.sort(function(a, b){ return a.t - b.t; });
+    steps.sort(function(a, b){ return a.t - b.t; });
+    srcs.sort(function(a, b){ return a.t - b.t; });
+    zooms.sort(function(a, b){ return a.t - b.t; });
+    player =document.getElementById("player"); scrub = document.getElementById("scrub");
+    timeEl = document.getElementById("time"); capEl = document.getElementById("caption"); playBtn = document.getElementById("play");
+    railEl = document.getElementById("rail"); railK = document.getElementById("railk");
+    ltEl = document.getElementById("lt"); ltK = document.getElementById("ltk"); ltT = document.getElementById("ltt"); ltS = document.getElementById("lts");
+    srcEl = document.getElementById("src");
+    scrub.max = end;
+    scrub.addEventListener("input", function(){ seek(parseFloat(scrub.value)); });
+    var ticks = document.getElementById("ticks"), chapWrap = document.getElementById("chapters");
+    chaps.forEach(function(k, i){
+      var b = document.createElement("button"); b.textContent = i + 1; b.title = k.title; b.setAttribute("aria-label", "Chapter " + (i + 1) + ": " + k.title);
+      b.addEventListener("click", function(){ seek(k.t); }); chapWrap.appendChild(b); chapBtns.push(b);
+      if (k.t > 0) { var m = document.createElement("i"); m.style.left = "calc(" + (k.t / end * 100) + "% - 1px)"; ticks.appendChild(m); }
+    });
+    playBtn.addEventListener("click", toggle);
+    document.getElementById("bigplay").addEventListener("click", toggle);
+    document.getElementById("scene").addEventListener("click", toggle);
+    var speeds = [1, 1.5, 2, .5], si = 0, sb = document.getElementById("speed");
+    sb.addEventListener("click", function(){ si = (si + 1) % speeds.length; rate = speeds[si]; sb.textContent = rate + "×"; });
+    var cc = document.getElementById("cc");
+    function ccToggle(){ var off = player.classList.toggle("nocc"); cc.setAttribute("aria-pressed", !off); }
+    cc.addEventListener("click", ccToggle);
+    function fsToggle(){ document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen && player.requestFullscreen(); }
+    document.getElementById("fs").addEventListener("click", fsToggle);
+    function chapterStep(d){
+      var ci = 0; chaps.forEach(function(k, i){ if (k.t <= now + .01) ci = i; });
+      var tgt = chaps[Math.max(0, Math.min(chaps.length - 1, ci + d))]; if (tgt) seek(tgt.t);
+    }
+    document.addEventListener("keydown", function(e){
+      if (e.target.tagName === "INPUT" && e.key !== " ") return;
+      var k = e.key;
+      if (k === " " || k === "k" || k === "K") { e.preventDefault(); toggle(); }
+      else if (k === "ArrowRight" || k === "l" || k === "L") { e.preventDefault(); seek(now + 5); }
+      else if (k === "ArrowLeft" || k === "j" || k === "J") { e.preventDefault(); seek(now - 5); }
+      else if (k === "PageDown" || k === "]") { e.preventDefault(); chapterStep(1); }
+      else if (k === "PageUp" || k === "[") { e.preventDefault(); chapterStep(-1); }
+      else if (k === "Home") seek(0); else if (k === "End") seek(end);
+      else if (k === "f" || k === "F") fsToggle(); else if (k === "c" || k === "C") ccToggle();
+      else if (k === ",") seek(now - 1 / 30); else if (k === ".") seek(now + 1 / 30);
+    });
+    var m = /t=([\d.]+)/.exec(location.hash);
+    seek(m ? parseFloat(m[1]) : 0); setPlaying(false);
+    requestAnimationFrame(loop);
+    // autoplay from the start, like a video; reduced motion waits for the viewer to press play
+    if (!m && !matchMedia("(prefers-reduced-motion:reduce)").matches) setTimeout(function(){ setPlaying(true); }, 600);
+  };
+  return api;
+})();
+</script>
+
+<script>
+/* ── SCRIPT: storyboard. Numbers: EKG_IEEE_Submission.tex, training logs, results/*.json ── */
+(function(){
+  var g = document.getElementById("grid"), NS = "http://www.w3.org/2000/svg";
+  for (var x = 0; x <= 1600; x += 100) g.insertAdjacentHTML("beforeend", '<line x1="' + x + '" y1="0" x2="' + x + '" y2="900"/>');
+  for (var y = 0; y <= 900; y += 100) g.insertAdjacentHTML("beforeend", '<line x1="0" y1="' + y + '" x2="1600" y2="' + y + '"/>');
+  function $(id){ return document.getElementById(id); }
+  function el(parent, tag, attrs, text){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; (typeof parent === "string" ? $(parent) : parent).appendChild(e); return e; }
+
+  /* wrong-label rows */
+  var ROWS = [["premature ventricular contraction (PVC)", "PAC"], ["ST depression", "AV block"],
+              ["incomplete RBBB", "ventricular fibrillation"], ["right ventricular hypertrophy", "atrial flutter"]];
+  ROWS.forEach(function(r, i){
+    var y = 280 + i * 95, gg = el("lRows", "g", {id: "lr" + i, "class": "h"});
+    el(gg, "text", {x: 700, y: y, "font-size": 27, "text-anchor": "end", fill: "#ECEFF4"}, r[0]);
+    el(gg, "text", {x: 760, y: y, "font-size": 27, fill: "#8B93A7"}, "→");
+    el(gg, "text", {x: 810, y: y, "font-size": 27, fill: "#FC6255"}, "“" + r[1] + "”");
+  });
+
+  /* corpus flow: horizontal bars, width proportional to record count */
+  function wv(n){ return n / 45152 * 1100; }
+  var BARS = [
+    ["b0", 220, 45152, "#8B93A7", "45,152 header files (Chapman–Shaoxing + Ningbo)"],
+    ["b1", 300, 43630, "#58C4DD", "43,630 after −52 exact duplicates and −1,470 without one of the 11 labels"],
+  ];
+  BARS.forEach(function(b){
+    var gg = el("fBars", "g", {id: b[0], "class": "h"});
+    el(gg, "rect", {id: b[0] + "r", x: 250, y: b[1], width: 0, height: 44, rx: 6, fill: b[3]});
+    el(gg, "text", {x: 250, y: b[1] - 12, "font-size": 23, fill: "#ECEFF4"}, b[4]);
+  });
+  var SPL = [["test", 8726, "#F4D345"], ["val", 5236, "#9A72AC"], ["train", 29668, "#83C167"]], x0 = 250;
+  var sg = el("fBars", "g", {id: "b2", "class": "h"});
+  el(sg, "text", {x: 250, y: 408, "font-size": 23, fill: "#ECEFF4"}, "split by record first (stratified, seed-fixed): 20 % test, then 15 % of the rest for validation");
+  SPL.forEach(function(s){
+    var w = wv(s[1]);
+    el(sg, "rect", {x: x0, y: 420, width: w - 6, height: 44, rx: 6, fill: s[2]});
+    el(sg, "text", {x: x0 + w / 2 - 3, y: 500, "font-size": 23, "text-anchor": "middle", fill: s[2]}, s[0] + " " + s[1].toLocaleString("en-US"));
+    x0 += w;
+  });
+  var cg = el("fBars", "g", {id: "b3", "class": "h"});
+  var trainX = 250 + wv(8726) + wv(5236);
+  el(cg, "rect", {x: trainX, y: 580, width: wv(26064) - 6, height: 44, rx: 6, fill: "#83C167"});
+  el(cg, "text", {x: trainX, y: 568, "font-size": 23, fill: "#ECEFF4"}, "cap: at most 5,000 records per class, training split only");
+  el(cg, "text", {x: trainX + wv(26064) / 2, y: 660, "font-size": 23, "text-anchor": "middle", fill: "#83C167"}, "train 26,064");
+  el(cg, "text", {x: 250, y: 660, "font-size": 23, fill: "#F4D345"}, "test and validation keep the natural class mix");
+
+  /* preprocessing: two synthetic beats with wander and noise */
+  function beat(t){ function gs(c, w, a){ return a * Math.exp(-Math.pow((t - c) / w, 2)); }
+    var u = t % 1; return gs(.20, .028, .16) + gs(.37, .010, -.12) + gs(.40, .011, 1) + gs(.43, .011, -.28) + gs(.65, .05, .3); }
+  var rnd = (function(){ var s = 7; return function(){ s = (s * 16807) % 2147483647; return s / 2147483647 - .5; }; })();
+  var N = 500, PX = 250, PW = 1100, raw = "", clean = "";
+  for (var i = 0; i <= N; i++){
+    var t = 2 * i / N, b = beat(t % 1), xx = PX + PW * i / N;
+    var wander = .25 * Math.sin(2 * Math.PI * .35 * t * 2.2), noise = .07 * rnd();
+    raw += (i ? "L" : "M") + xx.toFixed(1) + " " + (380 - 150 * (b + wander + noise)).toFixed(1);
+    clean += (i ? "L" : "M") + xx.toFixed(1) + " " + (560 - 150 * b).toFixed(1);
+    if (i % 5 === 0) el("pDots", "circle", {cx: xx, cy: 560 - 150 * b, r: 4.5, fill: "#F4D345"});
+  }
+  $("pRaw").setAttribute("d", raw); $("pClean").setAttribute("d", clean);
+  var STEPS = [["s0", 250, "10 s at 500 Hz", "5,000 samples, 12 leads"], ["s1", 560, "band-pass 0.5–40 Hz", "Butterworth, zero-phase"],
+               ["s2", 870, "decimate ×5", "anti-aliased → 100 Hz"], ["s3", 1180, "z-score per lead", "1,000 samples × 12"]];
+  STEPS.forEach(function(s){ var gg = el("pSteps", "g", {id: s[0], "class": "h"});
+    el(gg, "rect", {x: s[1], y: 660, width: 280, height: 96, rx: 12, fill: "#58C4DD18", stroke: "#58C4DD", "stroke-width": 2.5});
+    el(gg, "text", {x: s[1] + 140, y: 700, "font-size": 24, "font-weight": 700, "text-anchor": "middle", fill: "#58C4DD"}, s[2]);
+    el(gg, "text", {x: s[1] + 140, y: 734, "font-size": 20, "text-anchor": "middle", fill: "#ECEFF4"}, s[3]); });
+
+  /* model blocks */
+  var BL = [["input", "12 × 1000", "#8B93A7"], ["conv 7", "64", "#58C4DD"], ["res 5", "128", "#58C4DD"], ["res 5", "256", "#58C4DD"],
+            ["res 3", "512", "#58C4DD"], ["res 3", "512", "#58C4DD"], ["avg pool", "512", "#F4D345"], ["dense", "256 → 128", "#F4D345"], ["softmax", "11", "#83C167"]];
+  BL.forEach(function(b, i){
+    var x = 70 + i * 165, h = 120 + (i > 0 && i < 6 ? i * 28 : 0), gg = el("mBlocks", "g", {id: "mb" + i, "class": "h"});
+    el(gg, "rect", {x: x, y: 420 - h / 2, width: 140, height: h, rx: 12, fill: b[2] + "22", stroke: b[2], "stroke-width": 2.5});
+    el(gg, "text", {x: x + 70, y: 412, "font-size": 23, "font-weight": 700, "text-anchor": "middle", fill: b[2]}, b[0]);
+    el(gg, "text", {x: x + 70, y: 446, "font-size": 21, "text-anchor": "middle", fill: "#ECEFF4"}, b[1]);
+    if (i) el(gg, "path", {d: "M" + (x - 22) + " 420 h18", stroke: "#8B93A7", "stroke-width": 3});
+  });
+
+  /* honest numbers (IEEE submission, Table I, intersection task) */
+  var PTS = [["Chapman test (in-domain)", .950, .004, "#58C4DD"], ["PTB-XL fold 10, zero-shot", .888, .011, "#FC6255"],
+             ["PTB-XL, trained from scratch", .943, .006, "#8B93A7"], ["Chapman model, fine-tuned on PTB-XL", .959, .003, "#83C167"]];
+  function yv(v){ return 680 - (v - .86) / .11 * 470; }
+  [.86, .88, .90, .92, .94, .96].forEach(function(v){
+    el("sAxis", "line", {x1: 300, x2: 1400, y1: yv(v), y2: yv(v), stroke: "rgba(255,255,255,.12)"});
+    el("sAxis", "text", {x: 280, y: yv(v) + 8, "font-size": 22, "text-anchor": "end", fill: "#8B93A7"}, v.toFixed(2));
+  });
+  el("sAxis", "text", {x: 300, y: 195, "font-size": 22, fill: "#8B93A7"}, "macro-AUROC");
+  PTS.forEach(function(p, i){
+    var x = 450 + i * 280, gg = el("sDots", "g", {id: "sp" + i, "class": "h"});
+    el(gg, "line", {x1: x, x2: x, y1: yv(p[1] - p[2]), y2: yv(p[1] + p[2]), stroke: p[3], "stroke-width": 4});
+    el(gg, "circle", {cx: x, cy: yv(p[1]), r: 11, fill: p[3]});
+    el(gg, "text", {x: x + 20, y: yv(p[1]) + 8, "font-size": 25, fill: p[3]}, p[1].toFixed(3));
+    p[0].split(", ").forEach(function(w, k){ el(gg, "text", {x: x, y: 725 + k * 28, "font-size": 21, "text-anchor": "middle", fill: "#ECEFF4"}, w); });
+  });
+  $("sGapPath").setAttribute("d", "M590 " + yv(.950) + " V" + yv(.888));
+  $("sGapT").setAttribute("x", 600); $("sGapT").setAttribute("y", (yv(.950) + yv(.888)) / 2 - 60);
+
+  /* ── storyboard ── */
+  X.chapter(0, "The audit");
+  X.step(0.3, 1, 6, "Audit");
+  X.lower(0.4, "Master's thesis · ECG", "Pipeline audit", "Leakage, labels, and the corrected pipeline", 4.5);
+  X.rise(0.8, "#aTitle", .8);
+  X.say(1.0, "An earlier version of this project reported about 97 % accuracy. An audit found why.");
+  X.rise(4.6, "#d1", .6); X.say(4.6, "First: augmented copies were made before the train/test split, so test records leaked into training.");
+  X.rise(7.4, "#d2", .6); X.say(7.4, "Second: a hand-written label map gave several SNOMED codes the wrong diagnosis.");
+  X.rise(10.0, "#d3", .6); X.say(10.0, "Third: records with several findings were squeezed into a single label.");
+  X.source(4.6, "Source: leakage audit, IEEE submission (Audit section)");
+
+  X.chapter(14.0, "Wrong labels");
+  X.step(14.0, 2, 6, "Labels");
+  X.hide(14.0, "#aTitle, #d1, #d2, #d3", .5);
+  X.show(14.5, "#lHead", .5);
+  X.show(15.2, "#lr0, #lr1, #lr2, #lr3", .5, {stagger: .9});
+  X.say(15.2, "Examples of codes the old map mislabelled: the model was learning the wrong names.");
+  X.show(20.0, "#lFix", .6);
+  X.say(20.0, "The fix: the official CinC 2021 mapping, with equivalent pairs (CRBBB/RBBB, CLBBB/LBBB, SVPB/PAC, VPB/PVC) merged.");
+
+  X.chapter(25.5, "Data and split");
+  X.step(25.5, 3, 6, "Split");
+  X.hide(25.5, "#lHead, #lr0, #lr1, #lr2, #lr3, #lFix", .5);
+  X.show(26.0, "#fHead", .5);
+  X.show(26.4, "#b0", .4);
+  X.tween(26.6, 1.0, function(p){ $("b0r").setAttribute("width", wv(45152) * p); }, "b0");
+  X.say(26.4, "The combined Chapman–Shaoxing and Ningbo database: 45,152 twelve-lead recordings.");
+  X.show(29.0, "#b1", .4);
+  X.tween(29.2, 1.0, function(p){ $("b1r").setAttribute("width", wv(43630) * p); }, "b1");
+  X.say(29.0, "Byte-identical duplicates go first, so no copy can sit on both sides of a split.");
+  X.show(32.4, "#b2", .6);
+  X.say(32.4, "Then the split, by record and before any augmentation: test, validation, train.");
+  X.show(36.0, "#b3", .6);
+  X.say(36.0, "Only the training split is capped at 5,000 per class; the test keeps the real class mix.");
+  X.source(29.0, "Source: training log (load_local_records); split from train_model");
+
+  X.chapter(41.0, "Preprocessing");
+  X.step(41.0, 4, 6, "Signal");
+  X.hide(41.0, "#fHead, #b0, #b1, #b2, #b3", .5);
+  X.show(41.5, "#pHead, #pRaw", .6); X.show(41.8, "#s0", .5);
+  X.say(41.5, "A raw lead: two heartbeats with baseline wander and noise.");
+  X.show(44.5, "#pClean", .8); X.show(44.6, "#s1", .5);
+  X.say(44.5, "A 4th-order zero-phase Butterworth band-pass keeps 0.5–40 Hz: wander and high-frequency noise are gone.");
+  X.show(48.0, "#pDots", .6); X.show(48.1, "#s2", .5);
+  X.say(48.0, "Nothing above 40 Hz is left, so keeping one sample in five loses nothing: 500 Hz becomes 100 Hz.");
+  X.show(51.5, "#s3", .5);
+  X.say(51.5, "Each lead is z-scored. The model sees 12 × 1,000 numbers; PTB-XL goes through the same function.");
+  X.source(44.5, "Source: preprocessing in training/ecg_cnn_pytorch.py");
+
+  X.chapter(55.5, "The model");
+  X.step(55.5, 5, 6, "Model");
+  X.hide(55.5, "#pHead, #pRaw, #pClean, #pDots, #s0, #s1, #s2, #s3", .5);
+  X.show(56.0, "#mHead", .5);
+  X.show(56.4, "#mb0, #mb1, #mb2, #mb3, #mb4, #mb5, #mb6, #mb7, #mb8", .4, {stagger: .3});
+  X.say(56.4, "A convolution, four residual blocks that widen to 512 channels, average pooling, then dense layers.");
+  X.show(60.6, "#mParams", .5);
+  X.tween(60.6, 1.2, function(p){ $("mParams").textContent = Math.round(3721291 * p).toLocaleString("en-US") + " parameters"; }, "mp");
+  X.say(60.6, "3.72 million parameters: small enough to train five seeds of every experiment.");
+  X.show(63.6, "#mTrain", .5);
+  X.say(63.6, "The checkpoint is chosen on the validation split, never on test.");
+  X.source(56.4, "Source: ECGCNN in training/ecg_cnn_pytorch.py");
+
+  X.chapter(68.0, "Honest numbers");
+  X.step(68.0, 6, 6, "Result");
+  X.hide(68.0, "#mHead, #mParams, #mTrain, #mb0, #mb1, #mb2, #mb3, #mb4, #mb5, #mb6, #mb7, #mb8", .5);
+  X.show(68.5, "#sHead, #sAxis", .5);
+  X.show(69.2, "#sp0", .5);
+  X.say(69.2, "On the same hospital's held-out test, macro-AUROC is 0.950.");
+  X.show(72.0, "#sp1", .5); X.show(73.0, "#sGap", .5);
+  X.say(72.0, "On a different hospital (PTB-XL), without retraining, it falls to 0.888; macro-F1 falls from 0.723 to 0.508.");
+  X.show(77.0, "#sp2", .5);
+  X.say(77.0, "A model trained on PTB-XL from scratch reaches 0.943…");
+  X.show(80.0, "#sp3", .5);
+  X.say(80.0, "…and the Chapman model fine-tuned on PTB-XL reaches 0.959: pre-training helps, modestly.");
+  X.source(69.2, "Source: IEEE submission, Table I (intersection task, 5 seeds)");
+
+  X.chapter(85.0, "Recap");
+  X.hide(85.0, "#sHead, #sAxis, #sp0, #sp1, #sp2, #sp3, #sGap", .5);
+  X.show(85.5, "#rc0", .5);
+  X.rise(86.2, "#rc1", .6); X.rise(88.0, "#rc2", .6); X.rise(89.8, "#rc3", .6); X.rise(91.6, "#rc4", .6);
+  X.say(86.2, "The honest pipeline is the baseline for every experiment that follows.");
+  X.hold(97);
+  X.start();
+})();
+</script>
+</body>
+</html>
