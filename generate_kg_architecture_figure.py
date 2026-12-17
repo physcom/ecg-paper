@@ -1,7 +1,8 @@
 """Render the ECGCNN architecture diagram with Kyrgyz labels.
 
 Mirrors training/plot_ecg_cnn_architecture.py but emits Cyrillic strings.
-Output: Figure_ecg_cnn_architecture_KG.png in the Мастер folder.
+Output: Figure_ecg_cnn_architecture_KG_12lead.png in the Мастер folder: the corrected-pipeline
+input (12 leads x 1,000 samples at 100 Hz) and the 11-class head.
 """
 
 import math
@@ -13,8 +14,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Polygon
 
-OUT = Path(r"C:\Users\enazarkulov\Documents\Мастер") / "Figure_ecg_cnn_architecture_KG.png"
-INPUT_LEN = 500
+OUT = Path(r"C:\Users\enazarkulov\Documents\Мастер") / "Figure_ecg_cnn_architecture_KG_12lead.png"
+INPUT_LEN = 1000
 
 COLORS = {
     "conv": ("#A8C4F0", "#4A78C8"),
@@ -36,7 +37,7 @@ stages = [
     ("gap",  "GAP",        1,  512, 1,               "1 x 512"),
     ("fc",   "FC-1",       1,  256, 1,               "1 x 256"),
     ("fc",   "FC-2",       1,  128, 1,               "1 x 128"),
-    ("fc",   "FC-3",       1,  5,   1,               "1 x num_classes"),
+    ("fc",   "FC-3",       1,  11,  1,               "1 x 11"),
 ]
 
 fig, ax = plt.subplots(figsize=(20, 9))
@@ -70,7 +71,7 @@ ax.add_patch(Polygon(
      (sig_x1 + 0.3, sig_y_center + 8), (sig_x0 - 0.3, sig_y_center + 8)],
     closed=True, fill=False, edgecolor="#222", linewidth=1.0))
 ax.text((sig_x0 + sig_x1) / 2, sig_y_center - 9.6,
-        "Кириш ЭКГ\n1 канал, узундугу L = 500",
+        "Кириш ЭКГ\n12 канал, узундугу L = 1000 (100 Hz)",
         ha="center", va="top", fontsize=10, color="#222")
 
 
@@ -161,7 +162,7 @@ for i, (label, cx, top_y) in enumerate(stage_positions):
 ax.text(55, 47, "ECGCNN архитектурасы",
         fontsize=22, fontweight="bold", ha="center", color="#222")
 ax.text(55, 44.2,
-        "4 калдыктык блогу бар 1Б-ЖНТ  ·  ecg_cnn_pytorch.py",
+        "4 residual блогу бар 1D-CNN  ·  3.72 M параметр  ·  ecg_cnn_pytorch.py",
         fontsize=11, ha="center", color="#666")
 
 legend_items = [
